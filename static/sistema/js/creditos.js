@@ -17,6 +17,7 @@ async function cargarCreditos() {
                 <td>${c.cliente || ''}</td>
                 <td>${fmtCOP(c.total_venta)}</td>
                 <td><span style="color: #ff6b6b; font-weight: bold;">${c.estado_credito || 'Pendiente'}</span></td>
+                <td><button class="btn-gold" style="padding: 6px 12px; width:auto; display:inline-flex;" onclick="abrirModalPdf('/api/ventas/${idVal}/pdf', 'Factura N° ${numFact}', 'Factura_${numFact}.pdf')">👁️ Ver Factura</button></td>
                 <td><button class="btn-approve" style="padding: 6px 12px; width:auto;" onclick="pagarCredito('${idVal}')">✅ Marcar Pagado</button></td>
             </tr>`;
         },
@@ -34,7 +35,7 @@ async function cargarCreditos() {
                     <tr style="background-color: #1A1813; font-weight: bold; color: var(--gold-bright); border-top: 2px solid var(--gold-primary);">
                         <td colspan="3" style="text-align: right;">TOTAL PENDIENTE POR COBRAR:</td>
                         <td>${fmtCOP(sum)}</td>
-                        <td colspan="2"></td>
+                        <td colspan="3"></td>
                     </tr>
                 `;
             }
