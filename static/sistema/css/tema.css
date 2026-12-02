@@ -230,6 +230,11 @@ button.btn-secundario:hover { border-color: var(--gold-primary); color: var(--go
         width: 100%; height: auto; margin: 0;
         display: block; overflow: hidden;
     }
+    html, body { max-width: 100vw; overflow-x: hidden; }
+    .content, .content > section, .content .card, .content form { max-width: 100%; min-width: 0; box-sizing: border-box; }
+    .content input, .content select, .content textarea, .content button { max-width: 100%; min-width: 0; box-sizing: border-box; }
+    .content * { min-width: 0; }
+    .content table { min-width: 500px; }
     body > .content {
         position: absolute; top: 0; right: 0; bottom: 0; left: 0;
         overflow-x: hidden; overflow-y: auto;

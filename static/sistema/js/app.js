@@ -18,3 +18,12 @@ function reiniciarVista() {
 }
 window.addEventListener('pageshow', () => window.scrollTo(0, 0));
 window.addEventListener('orientationchange', () => setTimeout(reiniciarVista, 300));
+
+// Diagnóstico: abrir /sistema/?debug=1 muestra los tamaños reales de pantalla
+if (location.search.indexOf('debug') !== -1) {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#c00;color:#fff;font:12px monospace;padding:4px';
+    const c = document.querySelector('.content');
+    d.textContent = 'inner ' + innerWidth + 'x' + innerHeight + ' | screen ' + screen.width + ' | doc ' + document.documentElement.clientWidth + ' | content ' + (c ? c.clientWidth + '/' + c.scrollWidth : '-');
+    document.body.appendChild(d);
+}
