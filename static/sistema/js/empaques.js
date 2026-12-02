@@ -52,6 +52,9 @@ async function cargarModuloEmpaques() {
                 <td>
                     <input type="number" id="edit-disp-${item.key}" value="${item.disponibles || 0}" min="0" style="width: 100px;"> u.
                 </td>
+                <td title="Reservados por pedidos pendientes. Libres para vender: ${(item.libres || 0).toLocaleString('es-CO')} u.">
+                    ${item.comprometidos > 0 ? '🔒 ' : ''}${(item.comprometidos || 0).toLocaleString('es-CO')} u.
+                </td>
                 <td>
                     <input type="number" id="edit-costo-${item.key}" value="${item.costo_unitario || 0}" min="0" step="any" style="width: 110px;">
                 </td>

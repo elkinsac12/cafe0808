@@ -44,7 +44,10 @@ async function cargarMisCotizaciones() {
                 const esAnulado = estado === 'Anulado';
                 const esDespachado = estado === 'Despachado';
 
-                let badgeEstado = '<span style="color:#2ecc71; font-weight:bold;">📦 Pendiente</span>';
+                let badgeEstado = '<span style="color:#2ecc71; font-weight:bold;" title="Café, bolsas y etiquetas reservados: no se pueden vender ni pedir de nuevo">📦 Pendiente 🔒</span>';
+                if (c.sin_stock && !esAnulado && !esDespachado) {
+                    badgeEstado = '<span style="color:#f5a70b; font-weight:bold;" title="Al crearlo no había café o empaques suficientes libres. Reabastece antes de despachar.">📦 Pendiente ⚠️ sin inventario completo</span>';
+                }
                 if (esAnulado) {
                     badgeEstado = '<span style="color:#ff6b6b; font-weight:bold;">🚫 Anulado</span>';
                 } else if (esDespachado) {
@@ -101,7 +104,7 @@ async function despacharPedido(pedidoId) {
         if (res.ok) {
             const data = await res.json();
             if (data.estado_despacho === 'Pendiente') {
-                alert('⚠️ Advertencia: No hay suficiente stock/materia prima. El pedido se despachó y pasó a Venta Parcial (Pendiente).');
+                alert('⚠️ Advertencia: No hay suficiente stock/materia prima libre. El pedido se despachó y pasó a Venta Parcial (Pendiente).');
             } else {
                 alert('🚀 ¡Pedido aprobado con éxito y registrado como Venta!');
             }

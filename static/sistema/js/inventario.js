@@ -110,7 +110,7 @@ async function cargarTablaExistencias() {
             return `
                 <tr>
                     <td><strong>${p.nombre}</strong></td>
-                    <td>${totalLbs} Lbs</td>
+                    <td>${totalLbs} Lbs${itemStock && itemStock.libras_comprometidas > 0 ? `<br><small style="opacity:.75;" title="Reservado por pedidos pendientes">🔒 ${itemStock.libras_comprometidas} Lbs comprometidas · Físico ${itemStock.libras_fisicas} Lbs</small>` : ''}</td>
                     <td>
                         <input type="number" id="costo-edit-${pId}" value="${p.costo_por_libra || 0}" style="width: 120px;">
                     </td>
@@ -175,11 +175,40 @@ function costoProductoDetalle(prod, resumenEmp) {
     return { cafe, bolsa, etiqueta, total: Math.round(cafe + bolsa + etiqueta) };
 }
 
+async function guardarFleteBarranquilla() {
+    const valor = parseFloat(document.getElementById('flete-bq').value);
+    if (isNaN(valor) || valor < 0) {
+        alert("Ingresa un flete por libra válido (0 o más).");
+        return;
+    }
+    try {
+        const res = await fetch('/api/precios/flete', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ flete_por_libra: valor })
+        });
+        if (res.ok) {
+            await cargarProductos();
+        } else {
+            const err = await res.json().catch(() => ({}));
+            alert(err.detail || "No se pudo guardar el flete.");
+        }
+    } catch (err) {
+        console.error("Error guardando flete:", err);
+        alert("Error de conexión al guardar el flete.");
+    }
+}
+
 async function cargarProductos() {
     try {
-        const [res, resEmp] = await Promise.all([fetch('/api/productos'), fetch('/api/empaques/resumen')]);
+        const [res, resEmp, resFlete] = await Promise.all([fetch('/api/productos'), fetch('/api/empaques/resumen'), fetch('/api/precios/flete')]);
         productosCache = await res.json();
         const resumenEmp = resEmp.ok ? await resEmp.json() : {};
+        if (resFlete.ok) {
+            const inputFlete = document.getElementById('flete-bq');
+            // No se pisa lo que el administrador está escribiendo
+            if (inputFlete && document.activeElement !== inputFlete) inputFlete.value = (await resFlete.json()).flete_por_libra || 0;
+        }
         ordenarProductosArray(productosCache);
 
         renderTablaPaginada('tabla-productos', productosCache, p => {
@@ -190,6 +219,7 @@ async function cargarProductos() {
                 <td><input type="text" id="edit-nom-${pId}" value="${p.nombre}" style="width: 180px;"></td>
                 <td>${p.gramaje || 0}g</td>
                 <td><input type="number" id="edit-prec-${pId}" value="${p.precio_venta || 0}" style="width: 120px;"></td>
+                <td title="Precio de venta + flete, redondeado a $500"><strong>${p.precio_barranquilla ? fmtCOP(p.precio_barranquilla) : '—'}</strong></td>
                 <td title="${detalle}"><strong>${fmtCOP(c.total)}</strong></td>
                 <td>
                     <button class="btn-gold" style="padding: 4px 8px;" onclick="guardarEdicionProducto('${pId}')">✏️ Guardar</button>

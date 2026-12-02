@@ -7,7 +7,7 @@ from app.pdf_generator import generar_factura_pdf
 from app.services.documentos import telefono_whatsapp
 from app.security import es_admin, exigir_dueno_o_admin, get_current_user
 from app.services.inventario import (
-    ahora, costo_estimado, evaluar_stock, limpiar_items, normalizar_pago,
+    ahora, costo_estimado, empaques_requeridos, evaluar_stock, limpiar_items, normalizar_pago,
     resumen_empaques, resumen_inventario, siguiente_consecutivo,
 )
 
@@ -28,6 +28,9 @@ def registrar_cotizacion(cotizacion: VentaCreate, user: dict = Depends(get_curre
     vendedor = (cotizacion.vendedor or user["username"]) if es_admin(user) else user["username"]
     items = limpiar_items(cotizacion.items)
     es_obsequio = cotizacion.tipo_venta == "Obsequio"
+    # El pedido compromete café y empaques desde que queda pendiente. Si lo libre no alcanza, igual se registra
+    # (puede ser un pedido preventa) pero queda marcado y el usuario recibe la advertencia.
+    alcanza, faltantes = evaluar_stock(items)
     consecutivo = siguiente_consecutivo("cotizacion_num")
 
     res = db.cotizaciones.insert_one({
@@ -40,9 +43,11 @@ def registrar_cotizacion(cotizacion: VentaCreate, user: dict = Depends(get_curre
         "estado": "Pendiente",
         "total_venta": 0.0 if es_obsequio else sum(i["subtotal"] for i in items),
         "items": items,
+        "sin_stock": not alcanza,
+        "faltantes": faltantes,
         "creado_en": ahora(),
     })
-    return {"id": str(res.inserted_id), "consecutivo": consecutivo}
+    return {"id": str(res.inserted_id), "consecutivo": consecutivo, "sin_stock": not alcanza, "faltantes": faltantes}
 
 
 def _agregar_costos(pedidos: list) -> None:
@@ -80,6 +85,26 @@ def _agregar_costos(pedidos: list) -> None:
             p["costo_estimado"], p["ganancia"], p["costo_proyectado"] = costo, total - costo, True
 
 
+def _marcar_sin_inventario(pedidos: list) -> None:
+    """Marca cada pedido pendiente con sin_stock según el inventario de HOY (no el del día en que se creó):
+    un pedido no se puede cumplir si lo comprometido de alguno de sus insumos supera lo que hay físicamente."""
+    pendientes = [p for p in pedidos if p.get("estado") == "Pendiente"]
+    if not pendientes:
+        return
+    cafe = {t["nombre"]: t for t in resumen_inventario()["productos_stock"]}
+    emp = resumen_empaques()
+    for p in pendientes:
+        falta = False
+        for it in p.get("items", []):
+            t = cafe.get(it.get("nombre"))
+            if t is None or t["gramos_comprometidos"] > t["gramos_fisicos"] + 0.01:
+                falta = True
+        for k, req in empaques_requeridos(p.get("items", [])).items():
+            if req and emp[k]["comprometidos"] > emp[k]["disponibles"]:
+                falta = True
+        p["sin_stock"] = falta
+
+
 @router.get("")
 def listar_cotizaciones(user: dict = Depends(get_current_user)):
     admin = es_admin(user)
@@ -91,6 +116,7 @@ def listar_cotizaciones(user: dict = Depends(get_current_user)):
             c["tipo_pago"] = "Contado"
         c.setdefault("estado", "Pendiente")
         salida.append(c)
+    _marcar_sin_inventario(salida)
     if admin:  # los costos y ganancias nunca se envían a los vendedores
         _agregar_costos(salida)
     return salida
@@ -110,6 +136,8 @@ def editar_pedido(cotizacion_id: str, datos: VentaCreate, user: dict = Depends(g
     items = limpiar_items(datos.items)
     es_obsequio = datos.tipo_venta == "Obsequio"
     total_nuevo = 0.0 if es_obsequio else sum(i["subtotal"] for i in items)
+    # Se revisa lo libre SIN contar este mismo pedido (ya tiene reservado lo que tenía antes)
+    alcanza, faltantes = evaluar_stock(items, resumen_inventario(pedido["_id"]), resumen_empaques(pedido["_id"]))
 
     res = db.cotizaciones.update_one(
         {"_id": pedido["_id"], "estado": {"$in": ["Pendiente", None]}},  # evita editar si lo despacharon mientras tanto
@@ -120,6 +148,8 @@ def editar_pedido(cotizacion_id: str, datos: VentaCreate, user: dict = Depends(g
                 "tipo_venta": datos.tipo_venta or "Normal",
                 "total_venta": total_nuevo,
                 "items": items,
+                "sin_stock": not alcanza,
+                "faltantes": faltantes,
                 "editado_en": ahora(),
                 "editado_por": user["username"],
             },
@@ -134,7 +164,7 @@ def editar_pedido(cotizacion_id: str, datos: VentaCreate, user: dict = Depends(g
     if res.matched_count == 0:
         raise HTTPException(status_code=409, detail="El pedido cambió de estado mientras lo editabas. Recarga la lista.")
     return {"id": cotizacion_id, "consecutivo": pedido.get("consecutivo_str", ""), "total_venta": total_nuevo,
-            "mensaje": "Pedido actualizado correctamente"}
+            "sin_stock": not alcanza, "faltantes": faltantes, "mensaje": "Pedido actualizado correctamente"}
 
 
 @router.post("/{cotizacion_id}/despachar")

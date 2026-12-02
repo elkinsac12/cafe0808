@@ -260,7 +260,8 @@ async function procesarCotizacion() {
         });
         if (resEdit.ok) {
             const dataEdit = await resEdit.json();
-            alert(`Pedido N° ${dataEdit.consecutivo} actualizado con éxito`);
+            alert(`Pedido N° ${dataEdit.consecutivo} actualizado con éxito` +
+                (dataEdit.sin_stock ? '\n\n⚠️ No hay café o empaques libres suficientes para este pedido (parte del inventario ya está comprometida en otros pedidos). Reabastece antes de despacharlo.' : '\n\n🔒 Café, bolsas y etiquetas quedan comprometidos.'));
             cancelarEdicionPedido(true);
             cargarCotizacionesData();
         } else {
@@ -280,7 +281,8 @@ async function procesarCotizacion() {
 
     if (res.ok) {
         const data = await res.json();
-        alert(`Pedido N° ${data.consecutivo} registrado con éxito`);
+        alert(`Pedido N° ${data.consecutivo} registrado con éxito` +
+            (data.sin_stock ? '\n\n⚠️ No hay café o empaques libres suficientes para este pedido (parte del inventario ya está comprometida en otros pedidos). El pedido queda registrado; reabastece antes de despacharlo.' : '\n\n🔒 Café, bolsas y etiquetas quedan comprometidos.'));
         carritoCotizacion = [];
         renderCarrito('cotizacion');
         cargarCotizacionesData();

@@ -3,27 +3,14 @@
 Se usan desde ventas, pedidos y ajustes. Cada función hace pocas consultas agregadas
 (en vez de una consulta por producto) para responder rápido aunque haya muchos datos.
 """
-import logging
 from datetime import datetime
 
 from app.database import db
 
-logger = logging.getLogger(__name__)
-
 TIPOS_EMPAQUE = ("bolsa_250g", "bolsa_500g", "etiqueta_250g", "etiqueta_500g")
-
-# Filtro para café: solo ventas despachadas (no pendientes, no anuladas)
-_FILTRO_CAFE = {
-    "estado_despacho": {"$nin": ["Pendiente", "Anulado"]}, 
-    "tipo_venta": {"$ne": "Anulado"}
-}
-
-# Filtro para empaques: incluye ventas "Pendiente" (porque el empaque se gasta al empacar)
-# y ventas viejas donde el campo no existe (null). Excluye solo las "Anulado".
-_FILTRO_EMPAQUES = {
-    "estado_despacho": {"$ne": "Anulado"}, 
-    "tipo_venta": {"$ne": "Anulado"}
-}
+_FILTRO_DESPACHADAS = {"estado_despacho": {"$nin": ["Pendiente", "Anulado"]}, "tipo_venta": {"$ne": "Anulado"}}
+# Un pedido "Pendiente" aún no sale del inventario, pero SÍ compromete café, bolsas y etiquetas
+_FILTRO_PEDIDOS_PENDIENTES = {"estado": {"$in": ["Pendiente", None]}}
 
 
 def empaques_por_item(gramaje: int, cantidad: int) -> dict:
@@ -36,28 +23,47 @@ def empaques_por_item(gramaje: int, cantidad: int) -> dict:
         req["bolsa_500g"] += cantidad
         req["etiqueta_500g"] += cantidad
     elif gramaje == 2500:
-        # Regla 0808: la bolsa de 2500g se reutiliza del proveedor (no se descuenta);
-        # solo se consume una etiqueta de 500g por unidad.
         req["etiqueta_500g"] += cantidad
-    else:
-        logger.warning("Gramaje no contemplado en cálculo de empaques: %s", gramaje)
     return req
 
 
 def empaques_requeridos(items) -> dict:
     total = dict.fromkeys(TIPOS_EMPAQUE, 0)
     for it in items:
-        # int(float(...)) evita errores si el front manda "2500" o 2500.0
-        gramaje_int = int(float(it.get("gramaje", 0)))
-        cant_int = int(it.get("cantidad", 0))
-        for k, v in empaques_por_item(gramaje_int, cant_int).items():
+        for k, v in empaques_por_item(int(it.get("gramaje", 0)), int(it.get("cantidad", 0))).items():
             total[k] += v
     return total
 
 
+# ---------------- Compromisos (pedidos pendientes) ----------------
+
+def compromisos(excluir_pedido=None) -> dict:
+    """Café (gramos por producto) y empaques que tienen reservados los pedidos pendientes.
+
+    excluir_pedido: _id (ObjectId) de un pedido que se está editando, para no contarlo contra sí mismo.
+    Un pedido que se está despachando ("Despachando") ya no cuenta: en ese momento la venta lo reemplaza."""
+    filtro = dict(_FILTRO_PEDIDOS_PENDIENTES)
+    if excluir_pedido is not None:
+        filtro["_id"] = {"$ne": excluir_pedido}
+    cafe = {}
+    empaques = dict.fromkeys(TIPOS_EMPAQUE, 0)
+    for g in db.cotizaciones.aggregate([
+        {"$match": filtro},
+        {"$unwind": "$items"},
+        {"$group": {"_id": {"n": "$items.nombre", "g": "$items.gramaje"},
+                    "gramos": {"$sum": "$items.gramos_totales"}, "cant": {"$sum": "$items.cantidad"}}},
+    ]):
+        nombre = (g["_id"] or {}).get("n")
+        if nombre:
+            cafe[nombre] = cafe.get(nombre, 0.0) + float(g["gramos"] or 0)
+        for k, v in empaques_por_item(int((g["_id"] or {}).get("g") or 0), int(g["cant"] or 0)).items():
+            empaques[k] += v
+    return {"cafe": cafe, "empaques": empaques}
+
+
 # ---------------- Empaques ----------------
 
-def resumen_empaques() -> dict:
+def resumen_empaques(excluir_pedido=None) -> dict:
     compras = {c["_id"]: c for c in db.compras_empaques.aggregate([
         {"$group": {"_id": "$tipo_empaque", "total_cant": {"$sum": "$cantidad"}, "total_costo": {"$sum": "$costo_total"}}}
     ])}
@@ -68,18 +74,17 @@ def resumen_empaques() -> dict:
     ])}
 
     usados = dict.fromkeys(TIPOS_EMPAQUE, 0)
-    # Usamos el filtro de empaques (incluye "Pendiente" y ventas viejas sin estado)
     for g in db.ventas.aggregate([
-        {"$match": _FILTRO_EMPAQUES},
+        {"$match": _FILTRO_DESPACHADAS},
         {"$unwind": "$items"},
         {"$group": {"_id": "$items.gramaje", "cant": {"$sum": "$items.cantidad"}}}
     ]):
-        gramaje_int = int(float(g["_id"] or 0))
-        cant_int = int(g["cant"] or 0)
-        for k, v in empaques_por_item(gramaje_int, cant_int).items():
+        for k, v in empaques_por_item(int(g["_id"] or 0), int(g["cant"] or 0)).items():
             usados[k] += v
 
     ajustes = {a["tipo_empaque"]: a for a in db.ajustes_empaques.find({"tipo_empaque": {"$in": list(TIPOS_EMPAQUE)}})}
+
+    reservados = compromisos(excluir_pedido)["empaques"]
 
     resumen = {}
     for t in TIPOS_EMPAQUE:
@@ -93,7 +98,9 @@ def resumen_empaques() -> dict:
         resumen[t] = {
             "comprados": total_cant,
             "usados": usados[t],
-            "disponibles": disponibles,
+            "disponibles": disponibles,                       # físicos en bodega
+            "comprometidos": reservados[t],                   # reservados por pedidos pendientes
+            "libres": max(0, disponibles - reservados[t]),    # los que se pueden vender o pedir
             "costo_unitario": round(costo_unitario, 2),
         }
     return resumen
@@ -108,7 +115,7 @@ def gramos_ajustados_por_producto() -> dict:
     ]) if a["_id"]}
 
 
-def resumen_inventario() -> dict:
+def resumen_inventario(excluir_pedido=None) -> dict:
     # Todas las compras (incluye ajustes antiguos guardados como compras negativas) -> solo STOCK
     dict_compras = {c["_id"]: c["total_g"] for c in db.compras.aggregate([
         {"$group": {"_id": "$producto_nombre", "total_g": {"$sum": "$gramos"}}}
@@ -125,20 +132,31 @@ def resumen_inventario() -> dict:
     dict_ajustes = gramos_ajustados_por_producto()
 
     dict_usados = {v["_id"]: v["usados_g"] for v in db.ventas.aggregate([
-        {"$match": _FILTRO_CAFE}, # CAMBIO: Usamos el filtro específico de café
+        {"$match": _FILTRO_DESPACHADAS},
         {"$unwind": "$items"},
         {"$group": {"_id": "$items.nombre", "usados_g": {"$sum": "$items.gramos_totales"}}}
     ]) if v["_id"]}
 
+    reservado = compromisos(excluir_pedido)["cafe"]
+
     nombres = db.productos.distinct("nombre")
     tarjetas = []
     for nombre in nombres:
-        disp_g = max(0.0, dict_compras.get(nombre, 0.0) + dict_ajustes.get(nombre, 0.0) - dict_usados.get(nombre, 0.0))
-        tarjetas.append({"nombre": nombre, "libras_disponibles": round(disp_g / 500.0, 1), "gramos_disponibles": disp_g})
+        fisico_g = max(0.0, dict_compras.get(nombre, 0.0) + dict_ajustes.get(nombre, 0.0) - dict_usados.get(nombre, 0.0))
+        comprometido_g = reservado.get(nombre, 0.0)
+        libre_g = max(0.0, fisico_g - comprometido_g)
+        tarjetas.append({
+            "nombre": nombre,
+            # "disponible" = lo que realmente se puede vender o pedir (físico menos lo comprometido)
+            "libras_disponibles": round(libre_g / 500.0, 1), "gramos_disponibles": libre_g,
+            "libras_fisicas": round(fisico_g / 500.0, 1), "gramos_fisicos": fisico_g,
+            "libras_comprometidas": round(comprometido_g / 500.0, 1), "gramos_comprometidos": comprometido_g,
+        })
 
     total = sum(dict_compras.values()) + sum(dict_ajustes.values()) - sum(dict_usados.values())
     return {
-        "inventario_disponible_g": max(0.0, total),
+        "inventario_disponible_g": max(0.0, total - sum(reservado.values())),
+        "inventario_fisico_g": max(0.0, total),
         "costo_promedio_gramo": (total_inversion_real / total_comprado_real) if total_comprado_real > 0 else 0.0,
         "productos_stock": tarjetas,
     }
@@ -151,12 +169,18 @@ def evaluar_stock(items, resumen_cafe=None, resumen_emp=None):
     resumen_cafe = resumen_cafe or resumen_inventario()
     resumen_emp = resumen_emp or resumen_empaques()
     faltantes = {}
-    total_g = sum(int(i.get("gramos_totales", 0)) for i in items)
-    if total_g > resumen_cafe["inventario_disponible_g"]:
-        faltantes["cafe_g"] = total_g - resumen_cafe["inventario_disponible_g"]
+    # Café: se revisa producto por producto contra lo LIBRE (físico menos lo comprometido por pedidos)
+    libre = {p["nombre"]: p["gramos_disponibles"] for p in resumen_cafe.get("productos_stock", [])}
+    pedido_g = {}
+    for i in items:
+        pedido_g[i.get("nombre")] = pedido_g.get(i.get("nombre"), 0) + int(i.get("gramos_totales", 0))
+    falta_cafe = sum(max(0.0, g - libre.get(n, 0.0)) for n, g in pedido_g.items() if g - libre.get(n, 0.0) > 0.01)
+    if falta_cafe > 0:
+        faltantes["cafe_g"] = round(falta_cafe)
     for k, req in empaques_requeridos(items).items():
-        if req > resumen_emp[k]["disponibles"]:
-            faltantes[k] = req - resumen_emp[k]["disponibles"]
+        libres = resumen_emp[k].get("libres", resumen_emp[k]["disponibles"])
+        if req > libres:
+            faltantes[k] = req - libres
     return (not faltantes), faltantes
 
 

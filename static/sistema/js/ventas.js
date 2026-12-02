@@ -23,6 +23,7 @@ async function cargarVentasData() {
                         <div class="stock-item">
                             <div class="stock-item-title">${p.nombre}</div>
                             <div class="stock-item-qty">${p.libras_disponibles} Lbs</div>
+                            ${p.libras_comprometidas > 0 ? `<div class="stock-item-sub" title="Café reservado por pedidos pendientes: no se puede vender ni pedir de nuevo">🔒 ${p.libras_comprometidas} Lbs comprometidas · Físico ${p.libras_fisicas} Lbs</div>` : ''}
                         </div>
                     `).join('');
                 }

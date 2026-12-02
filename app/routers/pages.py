@@ -11,12 +11,25 @@ router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 # Cambia este número al publicar cambios de CSS/JS para que los navegadores no usen la copia vieja.
-VERSION_ASSETS = "3.1.2"
+VERSION_ASSETS = "3.3.0"
 
 
 @router.get("/")
 def landing():
     return FileResponse(os.path.join(LANDING_DIR, "index.html"), headers={"Cache-Control": "public, max-age=300"})
+
+
+@router.api_route("/health", methods=["GET", "HEAD"])
+def salud(db: int = 0):
+    """Para el monitor que mantiene despierto el servicio: responde al instante, sin leer archivos.
+    Con ?db=1 también comprueba la conexión con MongoDB."""
+    if db:
+        from app.database import client
+        try:
+            client.admin.command("ping")
+        except Exception:
+            raise HTTPException(status_code=503, detail="Base de datos no disponible")
+    return Response(content="ok", media_type="text/plain", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/robots.txt")
