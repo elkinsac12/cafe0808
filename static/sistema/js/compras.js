@@ -34,7 +34,7 @@ async function guardarCompra(e) {
     const costoTotal = parseFloat(document.getElementById('compra-costo').value);
 
     const payload = {
-        fecha: document.getElementById('compra-fecha').value || new Date().toISOString().split('T')[0],
+        fecha: document.getElementById('compra-fecha').value || fechaHoy(),
         libras: libras,
         costo_total: costoTotal,
         producto_id: prodId || null

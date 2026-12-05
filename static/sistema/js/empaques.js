@@ -11,7 +11,7 @@ async function guardarCompraEmpaque(e) {
     e.preventDefault();
     const payload = {
         tipo_empaque: document.getElementById('emp-tipo').value,
-        fecha: document.getElementById('emp-fecha').value || new Date().toISOString().split('T')[0],
+        fecha: document.getElementById('emp-fecha').value || fechaHoy(),
         cantidad: parseInt(document.getElementById('emp-cantidad').value),
         costo_total: parseFloat(document.getElementById('emp-costo').value)
     };

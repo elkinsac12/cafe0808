@@ -7,7 +7,7 @@ from app.pdf_generator import generar_factura_pdf
 from app.services.documentos import telefono_whatsapp
 from app.security import es_admin, exigir_dueno_o_admin, get_current_user
 from app.services.inventario import (
-    ahora, costo_estimado, empaques_requeridos, evaluar_stock, limpiar_items, normalizar_pago,
+    ahora, costo_estimado, empaques_requeridos, fecha_hoy_colombia, evaluar_stock, limpiar_items, normalizar_pago,
     resumen_empaques, resumen_inventario, siguiente_consecutivo,
 )
 
@@ -198,7 +198,7 @@ def despachar_pedido(cotizacion_id: str, user: dict = Depends(get_current_user))
             "consecutivo_str": consecutivo_venta,
             "pedido_origen_id": str(pedido["_id"]),
             "consecutivo_pedido": pedido.get("consecutivo_str", ""),
-            "fecha": ahora().strftime("%Y-%m-%d"),
+            "fecha": fecha_hoy_colombia(),
             "cliente": pedido.get("cliente", "Cliente General"),
             "vendedor": pedido.get("vendedor", user["username"]),
             "tipo_pago": tipo_pago,

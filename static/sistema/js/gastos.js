@@ -44,7 +44,7 @@ async function cargarModuloGastos() {
 
         const campoFechaGasto = document.getElementById('gasto-fecha');
         if (campoFechaGasto && !campoFechaGasto.value) {
-            campoFechaGasto.value = new Date().toISOString().split('T')[0];
+            campoFechaGasto.value = fechaHoy();
         }
     } catch (err) {
         console.error("Error al cargar módulo de gastos:", err);

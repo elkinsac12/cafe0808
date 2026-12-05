@@ -3,7 +3,7 @@
 Se usan desde ventas, pedidos y ajustes. Cada función hace pocas consultas agregadas
 (en vez de una consulta por producto) para responder rápido aunque haya muchos datos.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.database import db
 
@@ -184,6 +184,17 @@ def evaluar_stock(items, resumen_cafe=None, resumen_emp=None):
     return (not faltantes), faltantes
 
 
+def costo_promedio_ponderado(stock_g: float, costo_libra_actual: float, libras_nuevas: float, costo_total_nuevo: float) -> float:
+    """Costo por libra tras una compra: promedio ponderado entre lo que ya hay en bodega y lo comprado.
+    Ej.: 2.5 lb a 35.000 + 10 lb a 30.000 = 31.000 por libra."""
+    libras_nuevas = float(libras_nuevas)
+    costo_nuevo_lb = costo_total_nuevo / libras_nuevas
+    libras_stock = max(0.0, float(stock_g)) / 500.0
+    if libras_stock <= 0 or not costo_libra_actual or costo_libra_actual <= 0:
+        return round(costo_nuevo_lb, 2)
+    return round((libras_stock * costo_libra_actual + costo_total_nuevo) / (libras_stock + libras_nuevas), 2)
+
+
 def costo_estimado(items, resumen_cafe, resumen_emp, productos=None) -> int:
     # "productos" se puede pasar ya cargado para costear muchos documentos con una sola consulta
     if productos is None:
@@ -238,3 +249,8 @@ def siguiente_consecutivo(tipo_contador="factura_num") -> str:
 
 def ahora():
     return datetime.utcnow()
+
+
+def fecha_hoy_colombia() -> str:
+    """Fecha de hoy en Colombia (UTC-5) como AAAA-MM-DD; datetime.utcnow() ya es 'mañana' después de las 7 pm."""
+    return (datetime.utcnow() - timedelta(hours=5)).strftime("%Y-%m-%d")

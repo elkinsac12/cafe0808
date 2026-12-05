@@ -272,6 +272,7 @@ function showSection(id, evt) {
     if(id === 'pedidos-sec') cargarCotizacionesData();
     if(id === 'clientes') cargarClientes();
     if(id === 'recordatorios-sec') cargarRecordatorios();
+    if(id === 'analisis-sec') cargarAnalisis();
     if(id === 'gastos-sec') cargarModuloGastos();
     if(id === 'parciales-sec') cargarVentasParciales();
     if(id === 'compras') cargarModuloCompras();
@@ -284,4 +285,10 @@ function showSection(id, evt) {
     if(id === 'creditos') cargarCreditos();
     if(id === 'reportes') cargarReportes();
     if(id === 'usuarios-sec') cargarUsuarios();
+}
+
+
+// Fecha de hoy en Colombia (UTC-5) como AAAA-MM-DD. new Date().toISOString() usa UTC y después de las 7 pm ya da el día siguiente.
+function fechaHoy() {
+    return new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
 }

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.database import db, fix_id
 from app.models import AjusteInventarioCreate, DescuentoManual
 from app.security import get_current_user, require_admin
-from app.services.inventario import ahora, resumen_inventario
+from app.services.inventario import ahora, fecha_hoy_colombia, resumen_inventario
 
 router = APIRouter(prefix="/api/inventario", tags=["inventario"])
 
@@ -42,7 +42,7 @@ def ajustar_inventario_manual(ajuste: AjusteInventarioCreate, user: dict = Depen
 
     signo = 1 if tipo == "entrada" else -1
     res = db.ajustes_inventario.insert_one({
-        "fecha": ahora().strftime("%Y-%m-%d"),
+        "fecha": fecha_hoy_colombia(),
         "producto_nombre": nombre,
         "tipo": tipo,
         "libras": signo * ajuste.libras,

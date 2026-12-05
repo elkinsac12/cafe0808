@@ -95,7 +95,7 @@ async function marcarContactadoRec(idx) {
         });
         r.contactado_reciente = true;
         r.contactos = (r.contactos || 0) + 1;
-        r.ultimo_contacto = new Date().toISOString().slice(0, 10);
+        r.ultimo_contacto = fechaHoy();
         setTimeout(renderRecordatorios, 400);
     } catch (err) {
         console.error('No se pudo registrar el contacto:', err);

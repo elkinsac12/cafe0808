@@ -205,7 +205,7 @@ async function procesarVenta() {
 
     const tipoVenta = document.getElementById('tipo-venta').value;
     const payload = {
-        fecha: new Date().toISOString().split('T')[0],
+        fecha: fechaHoy(),
         cliente: clienteFinal,
         vendedor: usuarioActual,
         tipo_pago: tipoVenta === 'Obsequio' ? 'N/A' : document.getElementById('pago-venta').value,
@@ -243,7 +243,7 @@ async function procesarCotizacion() {
     const tipoCot = document.getElementById('tipo-cot').value;
 
     const payload = {
-        fecha: new Date().toISOString().split('T')[0],
+        fecha: fechaHoy(),
         cliente: clienteFinal,
         vendedor: usuarioActual,
         tipo_pago: tipoCot === 'Obsequio' ? 'N/A' : document.getElementById('pago-cot').value,
