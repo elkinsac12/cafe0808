@@ -107,7 +107,8 @@ def generar_factura_pdf(documento, items, es_cotizacion=False):
         valor_a_pagar += subtotal_neto
 
         table_data.append([
-            f"{item['nombre']} ({int(item['gramaje'])}g - {pres})",
+            (f"Combo Navideño {item['nombre']} (café {int(item['gramaje'])}g + prensa francesa)" if item.get("combo")
+             else f"{item['nombre']} ({int(item['gramaje'])}g - {pres})"),
             str(cant),
             _cop(p_unit),
             _cop(desc_item_total),

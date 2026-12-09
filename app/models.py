@@ -116,6 +116,11 @@ class DescuentoManual(BaseModel):
     motivo: Optional[TextoLargo] = None
 
 
+class ComboConfig(BaseModel):
+    kit_costo: Dinero
+    precios: dict[str, Dinero]
+
+
 # ==========================================
 # VENTAS Y PEDIDOS
 # ==========================================
@@ -130,6 +135,9 @@ class VentaItem(BaseModel):
     gramos_totales: int = Field(ge=0)
     precio_unitario: Dinero
     subtotal: float = 0.0
+    combo: bool = False          # Combo Navideño (café de 250 g + kit)
+    kit_costo: Dinero = 0.0      # el servidor lo reemplaza con el costo configurado
+    cafe_valor: Optional[Dinero] = None  # precio de venta del café del combo; lo fija el servidor
 
 
 class VentaCreate(BaseModel):

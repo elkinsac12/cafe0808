@@ -227,8 +227,58 @@ async function cargarProductos() {
                 </td>
             </tr>`;
         });
+        cargarPanelCombos();
     } catch (err) {
         console.error("Error cargando productos:", err);
+    }
+}
+
+// ---- Combo Navideño: costo del kit y precio por variedad ----
+async function cargarPanelCombos() {
+    const tbody = document.querySelector('#tabla-combos tbody');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/combos');
+        if (!res.ok) return;
+        const d = await res.json();
+        const kit = document.getElementById('combo-kit');
+        if (kit && document.activeElement !== kit) kit.value = d.kit_costo || 0;
+        tbody.innerHTML = (d.detalle || []).map(c => `
+            <tr>
+                <td><strong>Combo ${c.nombre}</strong>${c.existe_cafe_250 ? '' : '<br><small style="color:#ff6b6b;">No hay café de 250 g con este nombre</small>'}</td>
+                <td><input type="number" class="combo-precio" data-nombre="${c.nombre}" value="${c.precio}" min="0" step="500" style="width:120px;"></td>
+                <td title="Café de 250 g a su precio de venta (${fmtCOP(c.cafe_valor)}) + kit">${fmtCOP(c.costo)}</td>
+                <td style="color:${c.ganancia < 0 ? '#ff6b6b' : '#2ecc71'}; font-weight:bold;">${fmtCOP(c.ganancia)}</td>
+                <td>${c.margen}%</td>
+            </tr>`).join('');
+    } catch (err) {
+        console.error('Error cargando combos:', err);
+    }
+}
+
+async function guardarCombos() {
+    const kit = parseFloat(document.getElementById('combo-kit').value);
+    if (isNaN(kit) || kit < 0) return alert('Ingresa un costo del kit válido.');
+    const precios = {};
+    document.querySelectorAll('#tabla-combos .combo-precio').forEach(i => {
+        const v = parseFloat(i.value);
+        if (!isNaN(v) && v >= 0) precios[i.dataset.nombre] = v;
+    });
+    try {
+        const res = await fetch('/api/combos', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kit_costo: kit, precios })
+        });
+        if (res.ok) {
+            await cargarPanelCombos();
+            alert('Combos guardados.');
+        } else {
+            const err = await res.json().catch(() => ({}));
+            alert(err.detail || 'No se pudo guardar el combo.');
+        }
+    } catch (err) {
+        alert('Error de conexión al guardar el combo.');
     }
 }
 

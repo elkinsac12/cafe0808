@@ -1,5 +1,16 @@
 /* Carritos de venta y de pedido */
 
+// Combo Navideño: precios por variedad (los carga cargarCombosCache). El kit_costo solo llega al administrador.
+var combosCache = { precios: {}, kit_costo: 0 };
+function normNombreCombo(n) { return String(n || '').toUpperCase().replace(/\s+/g, ' ').trim(); }
+function precioCombo(nombre) { return Number(combosCache.precios[normNombreCombo(nombre)] || 0); }
+async function cargarCombosCache() {
+    try {
+        const r = await fetch('/api/combos');
+        if (r.ok) combosCache = await r.json();
+    } catch (e) { console.error('No se pudieron cargar los combos', e); }
+}
+
 function toggleTipoVenta(modo = 'venta') {
     const esCot = modo === 'cotizacion';
     const suffixSelect = esCot ? 'tipo-cot' : 'tipo-venta';
@@ -16,7 +27,7 @@ function toggleTipoVenta(modo = 'venta') {
         targetCarrito.forEach(item => {
             const prod = productosCache.find(p => String(p.id || p._id) === String(item.producto_id));
             if (prod) {
-                item.precio_unitario = prod.precio_venta || 0;
+                item.precio_unitario = item.combo ? precioCombo(item.nombre) : (prod.precio_venta || 0);
                 item.subtotal = Math.max(0, (item.precio_unitario * item.cantidad) - ((item.descuento || 0) * item.cantidad));
             }
         });
@@ -39,8 +50,9 @@ async function aplicarPreciosAlCostoCarrito(modo = 'venta') {
             const costoTotalUnitario = costoProductoDetalle(
                 { gramaje: item.gramaje, costo_por_libra: prod ? prod.costo_por_libra : 0 }, resumenEmp
             ).total;
-            item.precio_unitario = costoTotalUnitario;
-            item.subtotal = Math.max(0, (costoTotalUnitario * item.cantidad) - ((item.descuento || 0) * item.cantidad));
+            const costoUnit = costoTotalUnitario + (item.combo ? Number(combosCache.kit_costo || 0) : 0);
+            item.precio_unitario = costoUnit;
+            item.subtotal = Math.max(0, (costoUnit * item.cantidad) - ((item.descuento || 0) * item.cantidad));
         });
 
         renderCarrito(modo);
@@ -61,22 +73,29 @@ function agregarAlCarrito(modo) {
 
     if (!prod) return alert('Seleccione un producto válido');
 
+    const esCombo = pres === 'Combo';
+    if (esCombo) {
+        if (Number(prod.gramaje) !== 250) return alert('El Combo Navideño se arma con café de 250 g. Elige una variedad de 250 g.');
+        if (!precioCombo(prod.nombre)) return alert('Este café no tiene precio de combo configurado.');
+    }
+
     const prodIdFinal = prod.id || prod._id;
     const selectTipo = document.getElementById(esCot ? 'tipo-cot' : 'tipo-venta');
     const tipoVenta = selectTipo ? selectTipo.value : 'Normal';
     
-    let precioBase = prod.precio_venta || 0;
+    let precioBase = esCombo ? precioCombo(prod.nombre) : (prod.precio_venta || 0);
 
     if (tipoVenta === 'Venta al Costo') {
         const costoLibra = prod.costo_por_libra || 0;
         const costoGramo = costoLibra / 500.0;
         precioBase = Math.round((prod.gramaje || 0) * costoGramo);
     }
+    const presFinal = esCombo ? 'Combo Navideño' : pres;
 
     const subtotalCalculado = Math.max(0, (precioBase * cant) - (descuento * cant));
     const targetCarrito = esCot ? carritoCotizacion : carrito;
 
-    const indexExistente = targetCarrito.findIndex(item => String(item.producto_id) === String(prodIdFinal) && item.descuento === descuento && item.presentacion === pres);
+    const indexExistente = targetCarrito.findIndex(item => String(item.producto_id) === String(prodIdFinal) && item.descuento === descuento && item.presentacion === presFinal);
     
     if (indexExistente !== -1) {
         targetCarrito[indexExistente].cantidad += cant;
@@ -90,7 +109,8 @@ function agregarAlCarrito(modo) {
             cantidad: cant,
             valor_add: 0,
             descuento: descuento,
-            presentacion: pres,
+            presentacion: presFinal,
+            combo: esCombo,
             gramos_totales: (prod.gramaje || 0) * cant,
             precio_unitario: precioBase,
             subtotal: subtotalCalculado

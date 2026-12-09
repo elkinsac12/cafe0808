@@ -109,6 +109,7 @@
                         <select id="pres-producto">
                             <option value="Grano">☕ Grano</option>
                             <option value="Molido">☕ Molido</option>
+                            <option value="Combo">🎁 Combo Navideño (café 250 g)</option>
                         </select>
                     </div>
                     <div style="flex: 1; min-width: 100px;">
@@ -205,6 +206,7 @@
                         <select id="pres-producto-cot">
                             <option value="Grano">☕ Grano</option>
                             <option value="Molido">☕ Molido</option>
+                            <option value="Combo">🎁 Combo Navideño (café 250 g)</option>
                         </select>
                     </div>
                     <div style="flex: 1; min-width: 100px;">
@@ -571,6 +573,21 @@
                     <input type="number" id="prod-precio" placeholder="Precio de Venta (COP)" required>
                     <button type="submit" class="btn-gold">Guardar Producto</button>
                 </form>
+            </div>
+            <div class="card">
+                <h3>🎁 Combo Navideño</h3>
+                <p style="opacity:.8; margin-bottom:10px;">Café de 250 g + prensa francesa 350 ml, caja de regalo, relleno y postal. El café descuenta inventario, bolsa y etiqueta como cualquier bolsa de 250 g. <strong>Costo del combo = precio de venta actual del café de 250 g + kit</strong> (prensa, caja, relleno y postal), así el café ya trae su ganancia. En Ventas y Pedidos se elige en <em>Presentación → Combo Navideño</em>.</p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                    <label for="combo-kit" style="margin:0;">Costo del kit (COP)</label>
+                    <input type="number" id="combo-kit" min="0" step="500" style="width:150px;">
+                </div>
+                <div class="table-responsive">
+                    <table id="tabla-combos">
+                        <thead><tr><th>Combo</th><th>Precio de venta</th><th>Costo</th><th>Ganancia</th><th>Margen</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <button type="button" class="btn-gold" style="width:auto; margin-top:10px;" onclick="guardarCombos()">Guardar combos</button>
             </div>
             <div class="card">
                 <h3>Lista de precios Barranquilla</h3>

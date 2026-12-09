@@ -14,6 +14,7 @@ async function cargarCotizacionesData() {
             }).join('');
         }
 
+        await cargarCombosCache();
         await actualizarAutocompletarClientes();
         cargarMisCotizaciones();
     } catch (err) {

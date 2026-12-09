@@ -2,9 +2,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.database import db, fix_id, oid
-from app.models import CompraCreate, CostoLibra, ProductoCreate, ProductoUpdate
-from app.security import get_current_user, require_admin
-from app.services.inventario import ahora
+from app.models import ComboConfig, CompraCreate, CostoLibra, ProductoCreate, ProductoUpdate
+from app.security import es_admin, get_current_user, require_admin
+from app.services.combos import config_combos, guardar_config_combos
+from app.services.inventario import ahora, costo_estimado, resumen_empaques, resumen_inventario
 
 router = APIRouter(prefix="/api", tags=["productos"])
 
@@ -97,3 +98,33 @@ def listar_compras():
         if not c.get("producto_nombre"):
             c["producto_nombre"] = nombres.get(str(c.get("producto_id", "")), "Materia Prima General")
     return [fix_id(c) for c in compras]
+
+
+# ---------------- Combo Navideño ----------------
+
+@router.get("/combos")
+def obtener_combos(user: dict = Depends(get_current_user)):
+    """Precios del combo por variedad (para vender). El costo y la ganancia solo los ve el administrador."""
+    cfg = config_combos()
+    salida = {"precios": cfg["precios"]}
+    if es_admin(user):
+        resumen_cafe, resumen_emp = resumen_inventario(), resumen_empaques()
+        productos = list(db.productos.find({"gramaje": 250}, {"nombre": 1, "costo_por_libra": 1, "gramaje": 1, "precio_venta": 1}))
+        detalle = []
+        for nombre, precio in cfg["precios"].items():
+            prod = next((p for p in productos if " ".join(p["nombre"].upper().split()) == nombre), None)
+            item = {"nombre": nombre, "gramaje": 250, "cantidad": 1, "gramos_totales": 250,
+                    "combo": True, "kit_costo": cfg["kit_costo"], "producto_id": str(prod["_id"]) if prod else None,
+                    "cafe_valor": float(prod.get("precio_venta") or 0.0) if prod else 0.0}
+            costo = float(costo_estimado([item], resumen_cafe, resumen_emp, productos))
+            detalle.append({"nombre": nombre, "precio": precio, "costo": costo, "cafe_valor": item["cafe_valor"], "ganancia": precio - costo,
+                            "margen": round(100 * (precio - costo) / precio, 1) if precio else 0.0,
+                            "existe_cafe_250": prod is not None})
+        salida.update({"kit_costo": cfg["kit_costo"], "detalle": detalle})
+    return salida
+
+
+@router.put("/combos", dependencies=[Depends(require_admin)])
+def guardar_combos(data: ComboConfig):
+    guardar_config_combos(data.kit_costo, data.precios)
+    return {"mensaje": "Combo Navideño actualizado"}

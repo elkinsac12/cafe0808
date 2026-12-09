@@ -42,6 +42,7 @@ async function cargarVentasData() {
             }).join('');
         }
 
+        await cargarCombosCache();
         await actualizarAutocompletarClientes();
         cargarMisVentas();
     } catch (err) {

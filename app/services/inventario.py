@@ -202,24 +202,58 @@ def costo_estimado(items, resumen_cafe, resumen_emp, productos=None) -> int:
     por_id = {str(p["_id"]): p for p in productos}
     por_nombre = {p["nombre"]: p for p in productos}
 
+    # Combo Navideño: el café cuenta por su VALOR DE VENTA (cafe_valor, que ya trae su ganancia) más el kit.
+    # Por eso no se le suma el costo real del café ni de sus empaques: ya van dentro de ese valor.
+    combos = [it for it in items if it.get("combo") and it.get("cafe_valor") is not None]
+    normales = [it for it in items if not (it.get("combo") and it.get("cafe_valor") is not None)]
+    costo_combos = sum((float(it.get("cafe_valor") or 0.0) + float(it.get("kit_costo") or 0.0)) * int(it.get("cantidad", 0))
+                       for it in combos)
+
     costo_cafe = 0.0
-    for it in items:
+    for it in normales:
         prod = por_id.get(str(it.get("producto_id") or "")) or por_nombre.get(it.get("nombre"))
         costo_libra = (prod or {}).get("costo_por_libra", 0.0) or 0.0
         costo_gramo = (costo_libra / 500.0) if costo_libra > 0 else resumen_cafe["costo_promedio_gramo"]
         costo_cafe += int(it.get("gramos_totales", 0)) * costo_gramo
 
     costo_emp = 0.0
-    for k, cant in empaques_requeridos(items).items():
+    for k, cant in empaques_requeridos(normales).items():
         costo_emp += cant * resumen_emp[k]["costo_unitario"]
-    return round(costo_cafe + costo_emp)
+    return round(costo_cafe + costo_emp + costo_combos)
+
+
+def _valor_venta_cafe(item: dict) -> float:
+    """Precio de venta actual del café de 250 g del combo (se guarda en el ítem para que el histórico no cambie)."""
+    from bson import ObjectId
+    prod = None
+    pid = str(item.get("producto_id") or "")
+    if pid:
+        try:
+            prod = db.productos.find_one({"_id": ObjectId(pid)})
+        except Exception:
+            prod = None
+    if not prod:
+        prod = db.productos.find_one({"nombre": item.get("nombre"), "gramaje": 250})
+    return float((prod or {}).get("precio_venta") or 0.0)
 
 
 def limpiar_items(items) -> list:
     """Recalcula gramos y subtotales en el servidor: no se confía en los del navegador."""
+    from fastapi import HTTPException
+    from app.services.combos import ETIQUETA_COMBO, config_combos
+    cfg = None
     limpios = []
     for it in items:
         d = it.model_dump()
+        if d.get("combo"):
+            if int(d["gramaje"]) != 250:
+                raise HTTPException(status_code=400, detail="El Combo Navideño solo se arma con café de 250 g.")
+            cfg = cfg or config_combos()
+            d["kit_costo"] = cfg["kit_costo"]          # nunca se confía en el costo que manda el navegador
+            d["cafe_valor"] = _valor_venta_cafe(d)     # precio de venta del café de 250 g al momento de vender
+            d["presentacion"] = ETIQUETA_COMBO
+        else:
+            d["combo"], d["kit_costo"] = False, 0.0
         precio = max(0.0, float(d.get("precio_unitario") or 0.0))
         desc = min(precio, max(0.0, float(d.get("descuento") or 0.0)))
         d["precio_unitario"] = precio
