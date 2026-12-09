@@ -16,6 +16,10 @@ def _cop(valor) -> str:
     return f"${round(float(valor or 0)):,}"
 
 
+def _xml(t) -> str:
+    return str(t).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
 def generar_factura_pdf(documento, items, es_cotizacion=False):
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=36, leftMargin=36, topMargin=36, bottomMargin=36)
@@ -84,6 +88,7 @@ def generar_factura_pdf(documento, items, es_cotizacion=False):
     elements.append(Table(info_data, colWidths=[3.5*inch, 3.5*inch]))
     elements.append(Spacer(1, 15))
 
+    estilo_producto = ParagraphStyle('ProductoItem', parent=normal_style, fontSize=9, leading=11, spaceBefore=0, spaceAfter=0)
     table_data = [["Producto", "Cant.", "Precio Unit.", "Descuento", "Subtotal"]]
     
     es_obsequio = documento.get("tipo_venta") == "Obsequio"
@@ -107,8 +112,9 @@ def generar_factura_pdf(documento, items, es_cotizacion=False):
         valor_a_pagar += subtotal_neto
 
         table_data.append([
-            (f"Combo Navideño {item['nombre']} (café {int(item['gramaje'])}g + prensa francesa)" if item.get("combo")
-             else f"{item['nombre']} ({int(item['gramaje'])}g - {pres})"),
+            # Paragraph: el texto largo (combos) baja a una segunda línea en lugar de pisar la columna de cantidad
+            Paragraph(_xml(f"Combo Navideño {item['nombre']}") + f"<br/><font size=8>café {int(item['gramaje'])}g + prensa francesa</font>"
+                      if item.get("combo") else _xml(f"{item['nombre']} ({int(item['gramaje'])}g - {pres})"), estilo_producto),
             str(cant),
             _cop(p_unit),
             _cop(desc_item_total),
@@ -122,6 +128,7 @@ def generar_factura_pdf(documento, items, es_cotizacion=False):
         ('TEXTCOLOR', (0,0), (-1,0), colors.white),
         ('GRID', (0,0), (-1,-1), 0.5, colors.HexColor('#333333')),
         ('ALIGN', (1,0), (-1,-1), 'CENTER'),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
         ('TEXTCOLOR', (0,1), (-1,-1), colors.black),
     ]))
     elements.append(prod_table)
