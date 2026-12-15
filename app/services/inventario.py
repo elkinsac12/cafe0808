@@ -5,6 +5,7 @@ Se usan desde ventas, pedidos y ajustes. Cada función hace pocas consultas agre
 """
 from datetime import datetime, timedelta
 
+from app.services.cache import cacheado
 from app.database import db
 
 TIPOS_EMPAQUE = ("bolsa_250g", "bolsa_500g", "etiqueta_250g", "etiqueta_500g")
@@ -63,6 +64,7 @@ def compromisos(excluir_pedido=None) -> dict:
 
 # ---------------- Empaques ----------------
 
+@cacheado
 def resumen_empaques(excluir_pedido=None) -> dict:
     compras = {c["_id"]: c for c in db.compras_empaques.aggregate([
         {"$group": {"_id": "$tipo_empaque", "total_cant": {"$sum": "$cantidad"}, "total_costo": {"$sum": "$costo_total"}}}
@@ -115,6 +117,7 @@ def gramos_ajustados_por_producto() -> dict:
     ]) if a["_id"]}
 
 
+@cacheado
 def resumen_inventario(excluir_pedido=None) -> dict:
     # Todas las compras (incluye ajustes antiguos guardados como compras negativas) -> solo STOCK
     dict_compras = {c["_id"]: c["total_g"] for c in db.compras.aggregate([
@@ -198,16 +201,22 @@ def costo_promedio_ponderado(stock_g: float, costo_libra_actual: float, libras_n
 def costo_estimado(items, resumen_cafe, resumen_emp, productos=None) -> int:
     # "productos" se puede pasar ya cargado para costear muchos documentos con una sola consulta
     if productos is None:
-        productos = list(db.productos.find({}, {"nombre": 1, "costo_por_libra": 1}))
+        productos = list(db.productos.find({}, {"nombre": 1, "costo_por_libra": 1, "precio_venta": 1}))
     por_id = {str(p["_id"]): p for p in productos}
     por_nombre = {p["nombre"]: p for p in productos}
 
     # Combo Navideño: el café cuenta por su VALOR DE VENTA (cafe_valor, que ya trae su ganancia) más el kit.
     # Por eso no se le suma el costo real del café ni de sus empaques: ya van dentro de ese valor.
-    combos = [it for it in items if it.get("combo") and it.get("cafe_valor") is not None]
-    normales = [it for it in items if not (it.get("combo") and it.get("cafe_valor") is not None)]
-    costo_combos = sum((float(it.get("cafe_valor") or 0.0) + float(it.get("kit_costo") or 0.0)) * int(it.get("cantidad", 0))
-                       for it in combos)
+    # Los combos creados antes de guardar el valor del café (cafe_valor) usan el precio de venta actual del café.
+    def _valor_cafe(it):
+        if it.get("cafe_valor") is not None:
+            return float(it["cafe_valor"])
+        prod = por_id.get(str(it.get("producto_id") or "")) or por_nombre.get(it.get("nombre")) or {}
+        return float(prod.get("precio_venta") or 0.0)
+
+    combos = [it for it in items if it.get("combo")]
+    normales = [it for it in items if not it.get("combo")]
+    costo_combos = sum((_valor_cafe(it) + float(it.get("kit_costo") or 0.0)) * int(it.get("cantidad", 0)) for it in combos)
 
     costo_cafe = 0.0
     for it in normales:

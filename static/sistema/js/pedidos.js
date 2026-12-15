@@ -2,7 +2,13 @@
 
 async function cargarCotizacionesData() {
     try {
-        const resProds = await fetch('/api/productos');
+        // Todo se pide a la vez (antes cada petición esperaba a la anterior)
+        const pProds = fetch('/api/productos');
+        cargarCombosCache();
+        actualizarAutocompletarClientes();
+        cargarMisCotizaciones();
+
+        const resProds = await pProds;
         productosCache = await resProds.json();
         ordenarProductosArray(productosCache);
 
@@ -13,10 +19,6 @@ async function cargarCotizacionesData() {
                 return `<option value="${pId}">${p.nombre} (${p.gramaje || 0}g) - ${fmtCOP(p.precio_venta)}</option>`;
             }).join('');
         }
-
-        await cargarCombosCache();
-        await actualizarAutocompletarClientes();
-        cargarMisCotizaciones();
     } catch (err) {
         console.error("Error al cargar pedidos:", err);
     }

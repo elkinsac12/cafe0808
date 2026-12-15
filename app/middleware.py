@@ -1,9 +1,11 @@
 """Cabeceras de seguridad, protección CSRF y límite de peticiones por IP."""
+import anyio
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.config import API_REQ_POR_MINUTO, COOKIE_SECURE
 from app.security import LimiteVentana, ip_cliente
+from app.services.cache import fresco, invalidar
 
 _limite_api = LimiteVentana(API_REQ_POR_MINUTO, 60)
 _METODOS_SEGUROS = {"GET", "HEAD", "OPTIONS"}
@@ -50,7 +52,19 @@ def registrar_middleware(app: FastAPI):
             if request.method not in _METODOS_SEGUROS and request.headers.get("x-requested-with") != "0808":
                 return JSONResponse({"detail": "Petición rechazada."}, status_code=403)
 
-        response = await call_next(request)
+        # Escrituras: se calculan con datos frescos (nada de caché) y, si salen bien, se descarta el caché de todos.
+        escritura = es_api and request.method not in _METODOS_SEGUROS
+        marca = fresco.set(True) if escritura else None
+        try:
+            response = await call_next(request)
+        finally:
+            if marca is not None:
+                fresco.reset(marca)
+        if escritura and response.status_code < 400:
+            try:
+                await anyio.to_thread.run_sync(invalidar)
+            except Exception:
+                pass  # si el contador no se pudo subir, el caché igual vence en segundos
 
         h = response.headers
         h.setdefault("X-Content-Type-Options", "nosniff")

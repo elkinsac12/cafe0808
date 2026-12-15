@@ -20,6 +20,7 @@ from app.config import (
     LOGIN_MAX_FALLOS, LOGIN_BLOQUEO_SEG,
 )
 from app.database import db, oid
+from app.services.cache import guardar_usuario, usuario_en_cache
 
 ROLES_VALIDOS = ("admin", "ventas")
 _ALGORITMO = "HS256"
@@ -85,14 +86,23 @@ def get_current_user(request: Request) -> dict:
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Sesión inválida. Vuelve a iniciar sesión.")
 
-    user = db.usuarios.find_one({"_id": oid(datos.get("sub", ""))}, {"password_hash": 0})
+    sub = datos.get("sub", "")
+    # Una pantalla pide varios datos a la vez: se recuerda al usuario 10 s en vez de consultarlo en cada petición.
+    # Cambios de clave, rol o borrado limpian este caché (ver cache.invalidar).
+    en_cache = usuario_en_cache(sub)
+    if en_cache is not None and int(en_cache["ver"]) == int(datos.get("ver", -1)):
+        return dict(en_cache["user"])
+
+    user = db.usuarios.find_one({"_id": oid(sub)}, {"password_hash": 0})
     if not user or int(user.get("token_version", 0)) != int(datos.get("ver", -1)):
         raise HTTPException(status_code=401, detail="Tu sesión ya no es válida. Vuelve a iniciar sesión.")
 
     rol = user.get("rol")
     if rol not in ROLES_VALIDOS:
         raise HTTPException(status_code=403, detail="Tu usuario no tiene un rol válido.")
-    return {"id": str(user["_id"]), "_id": user["_id"], "username": user["username"], "rol": rol}
+    salida = {"id": str(user["_id"]), "_id": user["_id"], "username": user["username"], "rol": rol}
+    guardar_usuario(sub, {"user": salida, "ver": int(user.get("token_version", 0))})
+    return dict(salida)
 
 
 def require_admin(user: dict = Depends(get_current_user)) -> dict:

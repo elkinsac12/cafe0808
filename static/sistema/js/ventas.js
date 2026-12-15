@@ -2,7 +2,14 @@
 
 async function cargarVentasData() {
     try {
-        const resResumen = await fetch('/api/inventario/resumen');
+        // Todas las peticiones salen a la vez (antes cada una esperaba a que terminara la anterior)
+        const pResumen = fetch('/api/inventario/resumen');
+        const pProds = fetch('/api/productos');
+        cargarCombosCache();
+        actualizarAutocompletarClientes();
+        cargarMisVentas();
+
+        const resResumen = await pResumen;
         const dataResumen = await resResumen.json();
         
         const gridStock = document.getElementById('grid-detalles-stock');
@@ -30,7 +37,7 @@ async function cargarVentasData() {
             }
         }
 
-        const resProds = await fetch('/api/productos');
+        const resProds = await pProds;
         productosCache = await resProds.json();
         ordenarProductosArray(productosCache);
         
@@ -42,9 +49,6 @@ async function cargarVentasData() {
             }).join('');
         }
 
-        await cargarCombosCache();
-        await actualizarAutocompletarClientes();
-        cargarMisVentas();
     } catch (err) {
         console.error("Error al cargar ventas:", err);
     }

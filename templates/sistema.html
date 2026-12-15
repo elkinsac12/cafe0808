@@ -25,7 +25,6 @@
     <script src="/static/sistema/js/pedidos.js?v={{ v }}" defer></script>
     <script src="/static/sistema/js/clientes.js?v={{ v }}" defer></script>
     <script src="/static/sistema/js/recordatorios.js?v={{ v }}" defer></script>
-    <script src="/static/sistema/js/analisis.js?v={{ v }}" defer></script>
     <script src="/static/sistema/js/gastos.js?v={{ v }}" defer></script>
     <script src="/static/sistema/js/inventario.js?v={{ v }}" defer></script>
     <script src="/static/sistema/js/empaques.js?v={{ v }}" defer></script>
@@ -74,7 +73,6 @@
         <button class="nav-button admin-only" id="btn-nav-compras" onclick="showSection('compras', event)">📦 Compras de Café</button>
         <button class="nav-button admin-only" id="btn-nav-empaques" onclick="showSection('empaques', event)">🛍️ Empaques y etiquetas</button>
         <button class="nav-button admin-only" id="btn-nav-inventario" onclick="showSection('inventario', event)">📊 Productos e Inventario</button>
-        <button class="nav-button admin-only" id="btn-nav-analisis" onclick="showSection('analisis-sec', event)">📊 Análisis</button>
         <button class="nav-button admin-only" id="btn-nav-recordatorios" onclick="showSection('recordatorios-sec', event)">🔔 Recontacto</button>
         <button class="nav-button admin-only" id="btn-nav-creditos" onclick="showSection('creditos', event)">💳 Créditos</button>
         <button class="nav-button admin-only" id="btn-nav-reportes" onclick="showSection('reportes', event)">📈 Reportes</button>
@@ -311,42 +309,6 @@
                         <thead>
                             <tr><th>Nombre</th><th>Celular</th><th>Acciones</th></tr>
                         </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- MÓDULO ANÁLISIS -->
-        <div id="analisis-sec" class="section admin-only">
-            <h1>📊 Análisis de Ventas</h1>
-            <div class="card">
-                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
-                    <label for="an-dias" style="margin:0;">Periodo</label>
-                    <select id="an-dias" onchange="cargarAnalisis()" style="width:auto;">
-                        <option value="30">Últimos 30 días</option>
-                        <option value="90" selected>Últimos 90 días</option>
-                        <option value="180">Últimos 6 meses</option>
-                        <option value="365">Último año</option>
-                        <option value="0">Todo el historial</option>
-                    </select>
-                    <span style="opacity:.7; font-size:13px;">La ganancia usa los costos actuales de café, bolsa y etiqueta. No incluye obsequios ni ventas anuladas.</span>
-                </div>
-            </div>
-            <div id="an-kpis" class="an-kpis"></div>
-            <div class="an-grid">
-                <div class="card"><h3>Ventas por café</h3><div id="an-prod-ing"></div></div>
-                <div class="card"><h3>Ganancia por café</h3><div id="an-prod-gan"></div></div>
-                <div class="card"><h3>Mejores clientes</h3><div id="an-clientes"></div></div>
-                <div class="card"><h3>Ventas y ganancia por mes</h3><div id="an-meses"></div></div>
-                <div class="card"><h3>Grano vs. molido</h3><div id="an-pres"></div></div>
-                <div class="card"><h3>Por tamaño de bolsa</h3><div id="an-tam"></div></div>
-            </div>
-            <div class="card">
-                <h3>Detalle por café</h3>
-                <div class="table-responsive">
-                    <table id="tabla-an-prod">
-                        <thead><tr><th>Café</th><th>Unidades</th><th>Kilos</th><th>Ventas</th><th>Ganancia</th><th>Margen</th><th>Ganancia por kilo</th></tr></thead>
                         <tbody></tbody>
                     </table>
                 </div>

@@ -272,7 +272,7 @@ function showSection(id, evt) {
     if(id === 'pedidos-sec') cargarCotizacionesData();
     if(id === 'clientes') cargarClientes();
     if(id === 'recordatorios-sec') cargarRecordatorios();
-    if(id === 'analisis-sec') cargarAnalisis();
+   
     if(id === 'gastos-sec') cargarModuloGastos();
     if(id === 'parciales-sec') cargarVentasParciales();
     if(id === 'compras') cargarModuloCompras();
