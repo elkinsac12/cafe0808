@@ -7,7 +7,7 @@ from app.pdf_generator import generar_factura_pdf
 from app.services.documentos import telefono_whatsapp
 from app.security import es_admin, exigir_dueno_o_admin, get_current_user, require_admin
 from app.services.inventario import (
-    ahora, costo_estimado, evaluar_stock, limpiar_items, normalizar_pago,
+    ahora, costo_estimado, evaluar_stock, limpiar_items, normalizar_pago, tipo_venta_efectivo,
     resumen_empaques, resumen_inventario, siguiente_consecutivo,
 )
 
@@ -47,7 +47,8 @@ def registrar_venta(venta: VentaCreate, user: dict = Depends(get_current_user)):
     resumen_emp = resumen_empaques()
     alcanza, faltantes = evaluar_stock(items, resumen_cafe, resumen_emp)
 
-    es_obsequio = venta.tipo_venta == "Obsequio"
+    tipo_venta = tipo_venta_efectivo(venta.tipo_venta, items)
+    es_obsequio = tipo_venta == "Obsequio"
     total_venta = 0.0 if es_obsequio else sum(i["subtotal"] for i in items)
     costo_est = costo_estimado(items, resumen_cafe, resumen_emp)
     tipo_pago = normalizar_pago(venta.tipo_pago, es_obsequio)
@@ -60,7 +61,7 @@ def registrar_venta(venta: VentaCreate, user: dict = Depends(get_current_user)):
         "cliente": venta.cliente or "Cliente General",
         "vendedor": vendedor,
         "tipo_pago": tipo_pago,
-        "tipo_venta": venta.tipo_venta or "Normal",
+        "tipo_venta": tipo_venta,
         "estado_despacho": estado_despacho,
         "faltantes": faltantes,
         "estado_credito": "Pendiente" if (tipo_pago == "Crédito" and not es_obsequio) else "N/A",

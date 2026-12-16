@@ -101,10 +101,11 @@ def generar_factura_pdf(documento, items, es_cotizacion=False):
         p_unit = float(item["precio_unitario"] or 0.0)
         desc_u = float(item.get("descuento", 0.0) or 0.0)
         pres = item.get("presentacion", "Grano")
+        regalo = es_obsequio or bool(item.get("obsequio"))
 
         subtotal_bruto = cant * p_unit
         # En un obsequio el descuento es el 100%, así cada fila cierra: Cant x Precio - Descuento = Subtotal
-        desc_item_total = subtotal_bruto if es_obsequio else min(subtotal_bruto, desc_u * cant)
+        desc_item_total = subtotal_bruto if regalo else min(subtotal_bruto, desc_u * cant)
         subtotal_neto = subtotal_bruto - desc_item_total
 
         valor_total_bruto += subtotal_bruto
@@ -113,8 +114,9 @@ def generar_factura_pdf(documento, items, es_cotizacion=False):
 
         table_data.append([
             # Paragraph: el texto largo (combos) baja a una segunda línea en lugar de pisar la columna de cantidad
-            Paragraph(_xml(f"Combo Navideño {item['nombre']}") + f"<br/><font size=8>café {int(item['gramaje'])}g + prensa francesa</font>"
-                      if item.get("combo") else _xml(f"{item['nombre']} ({int(item['gramaje'])}g - {pres})"), estilo_producto),
+            Paragraph((_xml(f"Combo Navideño {item['nombre']}") + f"<br/><font size=8>café {int(item['gramaje'])}g + prensa francesa</font>"
+                       if item.get("combo") else _xml(f"{item['nombre']} ({int(item['gramaje'])}g - {pres})"))
+                      + ("&nbsp;&nbsp;<font size=8><b>- Obsequio</b></font>" if (item.get("obsequio") and not es_obsequio) else ""), estilo_producto),
             str(cant),
             _cop(p_unit),
             _cop(desc_item_total),

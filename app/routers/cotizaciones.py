@@ -7,7 +7,7 @@ from app.pdf_generator import generar_factura_pdf
 from app.services.documentos import telefono_whatsapp
 from app.security import es_admin, exigir_dueno_o_admin, get_current_user
 from app.services.inventario import (
-    ahora, costo_estimado, empaques_requeridos, fecha_hoy_colombia, evaluar_stock, limpiar_items, normalizar_pago,
+    ahora, costo_estimado, empaques_requeridos, fecha_hoy_colombia, evaluar_stock, limpiar_items, normalizar_pago, tipo_venta_efectivo,
     resumen_empaques, resumen_inventario, siguiente_consecutivo,
 )
 
@@ -27,7 +27,8 @@ def registrar_cotizacion(cotizacion: VentaCreate, user: dict = Depends(get_curre
         raise HTTPException(status_code=400, detail="El pedido debe tener al menos un producto.")
     vendedor = (cotizacion.vendedor or user["username"]) if es_admin(user) else user["username"]
     items = limpiar_items(cotizacion.items)
-    es_obsequio = cotizacion.tipo_venta == "Obsequio"
+    tipo_venta = tipo_venta_efectivo(cotizacion.tipo_venta, items)
+    es_obsequio = tipo_venta == "Obsequio"
     # El pedido compromete café y empaques desde que queda pendiente. Si lo libre no alcanza, igual se registra
     # (puede ser un pedido preventa) pero queda marcado y el usuario recibe la advertencia.
     alcanza, faltantes = evaluar_stock(items)
@@ -39,7 +40,7 @@ def registrar_cotizacion(cotizacion: VentaCreate, user: dict = Depends(get_curre
         "cliente": cotizacion.cliente or "Cliente General",
         "vendedor": vendedor,
         "tipo_pago": normalizar_pago(cotizacion.tipo_pago, es_obsequio),
-        "tipo_venta": cotizacion.tipo_venta or "Normal",
+        "tipo_venta": tipo_venta,
         "estado": "Pendiente",
         "total_venta": 0.0 if es_obsequio else sum(i["subtotal"] for i in items),
         "items": items,
@@ -80,7 +81,7 @@ def _agregar_costos(pedidos: list) -> None:
         else:
             if resumen_cafe is None:  # se cargan una sola vez, y solo si hay algún pedido por estimar
                 resumen_cafe, resumen_emp = resumen_inventario(), resumen_empaques()
-                productos = list(db.productos.find({}, {"nombre": 1, "costo_por_libra": 1}))
+                productos = list(db.productos.find({}, {"nombre": 1, "costo_por_libra": 1, "precio_venta": 1}))
             costo = float(costo_estimado(p.get("items", []), resumen_cafe, resumen_emp, productos))
             p["costo_estimado"], p["ganancia"], p["costo_proyectado"] = costo, total - costo, True
 
@@ -134,7 +135,8 @@ def editar_pedido(cotizacion_id: str, datos: VentaCreate, user: dict = Depends(g
         raise HTTPException(status_code=400, detail="El pedido debe tener al menos un producto. Si ya no aplica, anúlalo.")
 
     items = limpiar_items(datos.items)
-    es_obsequio = datos.tipo_venta == "Obsequio"
+    tipo_venta = tipo_venta_efectivo(datos.tipo_venta, items)
+    es_obsequio = tipo_venta == "Obsequio"
     total_nuevo = 0.0 if es_obsequio else sum(i["subtotal"] for i in items)
     # Se revisa lo libre SIN contar este mismo pedido (ya tiene reservado lo que tenía antes)
     alcanza, faltantes = evaluar_stock(items, resumen_inventario(pedido["_id"]), resumen_empaques(pedido["_id"]))
@@ -145,7 +147,7 @@ def editar_pedido(cotizacion_id: str, datos: VentaCreate, user: dict = Depends(g
             "$set": {
                 "cliente": datos.cliente or "Cliente General",
                 "tipo_pago": normalizar_pago(datos.tipo_pago, es_obsequio),
-                "tipo_venta": datos.tipo_venta or "Normal",
+                "tipo_venta": tipo_venta,
                 "total_venta": total_nuevo,
                 "items": items,
                 "sin_stock": not alcanza,
@@ -183,6 +185,10 @@ def despachar_pedido(cotizacion_id: str, user: dict = Depends(get_current_user))
 
     try:
         items = pedido.get("items", [])
+        for it in items:  # combos creados antes de guardar el valor del café: se fija con el precio actual
+            if it.get("combo") and it.get("cafe_valor") is None:
+                prod = db.productos.find_one({"nombre": it.get("nombre"), "gramaje": 250}) or {}
+                it["cafe_valor"] = float(prod.get("precio_venta") or 0.0)
         resumen_cafe = resumen_inventario()
         resumen_emp = resumen_empaques()
         alcanza, faltantes = evaluar_stock(items, resumen_cafe, resumen_emp)

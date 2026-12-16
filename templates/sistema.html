@@ -118,6 +118,13 @@
                         <label>Descuento / Unit (COP):</label>
                         <input type="number" id="desc-producto" value="0" min="0" placeholder="Descuento">
                     </div>
+                    <div style="flex: 1; min-width: 120px;">
+                        <label>Tipo:</label>
+                        <select id="obs-producto">
+                            <option value="0">Normal</option>
+                            <option value="1">🎁 Obsequio</option>
+                        </select>
+                    </div>
                 </div>
 
                 <button class="btn-gold" style="margin-top: 10px;" onclick="agregarAlCarrito('venta')">
@@ -160,7 +167,6 @@
                 <label style="margin-top: 10px; display: block;">Tipo de Venta:</label>
                 <select id="tipo-venta" onchange="toggleTipoVenta('venta')">
                     <option value="Normal">Normal</option>
-                    <option value="Obsequio">Obsequio ($0 - Muestra/Regalo)</option>
                     <option value="Venta al Costo">Venta al Costo (Sin ganancia)</option>
                 </select>
 
@@ -215,6 +221,13 @@
                         <label>Descuento / Unit (COP):</label>
                         <input type="number" id="desc-producto-cot" value="0" min="0" placeholder="Descuento">
                     </div>
+                    <div style="flex: 1; min-width: 120px;">
+                        <label>Tipo:</label>
+                        <select id="obs-producto-cot">
+                            <option value="0">Normal</option>
+                            <option value="1">🎁 Obsequio</option>
+                        </select>
+                    </div>
                 </div>
 
                 <button class="btn-gold" style="margin-top: 10px;" onclick="agregarAlCarrito('cotizacion')">
@@ -261,7 +274,6 @@
                 <label style="margin-top: 10px; display: block;">Tipo de Pedido:</label>
                 <select id="tipo-cot" onchange="toggleTipoVenta('cotizacion')">
                     <option value="Normal">Normal</option>
-                    <option value="Obsequio">Obsequio ($0 - Muestra/Regalo)</option>
                     <option value="Venta al Costo">Venta al Costo (Sin ganancia)</option>
                 </select>
 

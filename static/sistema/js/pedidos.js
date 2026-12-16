@@ -140,16 +140,17 @@ function editarPedido(pedidoId) {
         valor_add: 0,
         descuento: Number(i.descuento) || 0,
         presentacion: i.presentacion || 'Grano',
+        combo: !!i.combo,
+        // Pedidos viejos registrados como Obsequio completo: ahora cada producto lleva su propia marca
+        obsequio: !!i.obsequio || pedido.tipo_venta === 'Obsequio',
         gramos_totales: Number(i.gramos_totales) || 0,
         precio_unitario: Number(i.precio_unitario) || 0,
-        subtotal: Number(i.subtotal) || 0
+        subtotal: (!!i.obsequio || pedido.tipo_venta === 'Obsequio') ? 0 : (Number(i.subtotal) || 0)
     }));
 
     document.getElementById('select-cliente-cot').value = pedido.cliente || '';
-    document.getElementById('tipo-cot').value = pedido.tipo_venta || 'Normal';
+    document.getElementById('tipo-cot').value = (pedido.tipo_venta === 'Venta al Costo') ? 'Venta al Costo' : 'Normal';
     if (pedido.tipo_pago && pedido.tipo_pago !== 'N/A') document.getElementById('pago-cot').value = pedido.tipo_pago;
-    const divPago = document.getElementById('div-metodo-pago-cot');
-    if (divPago) divPago.style.display = (pedido.tipo_venta === 'Obsequio') ? 'none' : 'block';
 
     // OJO: no se llama toggleTipoVenta() aquí para no recalcular los precios que ya tenía el pedido
     renderCarrito('cotizacion');
@@ -168,6 +169,7 @@ function cancelarEdicionPedido(silencioso = false) {
     document.getElementById('select-cliente-cot').value = '';
     document.getElementById('tipo-cot').value = 'Normal';
     document.getElementById('pago-cot').value = 'Contado';
+    const obsCot = document.getElementById('obs-producto-cot'); if (obsCot) obsCot.value = '0';
     const divPago = document.getElementById('div-metodo-pago-cot');
     if (divPago) divPago.style.display = 'block';
     document.getElementById('banner-edicion-pedido').style.display = 'none';

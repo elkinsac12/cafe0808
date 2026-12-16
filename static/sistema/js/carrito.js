@@ -11,6 +11,31 @@ async function cargarCombosCache() {
     } catch (e) { console.error('No se pudieron cargar los combos', e); }
 }
 
+// Subtotal de una fila: un producto regalado (obsequio) vale $0
+function calcSubtotal(item) {
+    if (item.obsequio) return 0;
+    return Math.max(0, ((item.precio_unitario || 0) - (item.descuento || 0)) * (item.cantidad || 0));
+}
+
+// La forma de pago solo se oculta cuando TODO el carrito es obsequio
+function actualizarVisibilidadPago(modo) {
+    const esCot = modo === 'cotizacion';
+    const target = esCot ? carritoCotizacion : carrito;
+    const divPago = document.getElementById(esCot ? 'div-metodo-pago-cot' : 'div-metodo-pago');
+    if (divPago) divPago.style.display = (target.length > 0 && target.every(i => i.obsequio)) ? 'none' : 'block';
+}
+
+function alternarObsequio(index, modo) {
+    const target = modo === 'cotizacion' ? carritoCotizacion : carrito;
+    const item = target[index];
+    if (!item) return;
+    item.obsequio = !item.obsequio;
+    item.subtotal = calcSubtotal(item);
+    const sel = document.getElementById(modo === 'cotizacion' ? 'tipo-cot' : 'tipo-venta');
+    if (sel && sel.value === 'Venta al Costo') aplicarPreciosAlCostoCarrito(modo);
+    else renderCarrito(modo);
+}
+
 function toggleTipoVenta(modo = 'venta') {
     const esCot = modo === 'cotizacion';
     const suffixSelect = esCot ? 'tipo-cot' : 'tipo-venta';
@@ -18,9 +43,8 @@ function toggleTipoVenta(modo = 'venta') {
     const targetCarrito = esCot ? carritoCotizacion : carrito;
 
     const tipo = document.getElementById(suffixSelect).value;
-    const divPago = document.getElementById(suffixDiv);
-    if (divPago) divPago.style.display = (tipo === 'Obsequio') ? 'none' : 'block';
-    
+    actualizarVisibilidadPago(modo);
+
     if (tipo === 'Venta al Costo') {
         aplicarPreciosAlCostoCarrito(modo);
     } else if (tipo === 'Normal') {
@@ -28,7 +52,7 @@ function toggleTipoVenta(modo = 'venta') {
             const prod = productosCache.find(p => String(p.id || p._id) === String(item.producto_id));
             if (prod) {
                 item.precio_unitario = item.combo ? precioCombo(item.nombre) : (prod.precio_venta || 0);
-                item.subtotal = Math.max(0, (item.precio_unitario * item.cantidad) - ((item.descuento || 0) * item.cantidad));
+                item.subtotal = calcSubtotal(item);
             }
         });
         renderCarrito(modo);
@@ -52,7 +76,7 @@ async function aplicarPreciosAlCostoCarrito(modo = 'venta') {
             ).total;
             const costoUnit = costoTotalUnitario + (item.combo ? Number(combosCache.kit_costo || 0) : 0);
             item.precio_unitario = costoUnit;
-            item.subtotal = Math.max(0, (costoUnit * item.cantidad) - ((item.descuento || 0) * item.cantidad));
+            item.subtotal = calcSubtotal(item);
         });
 
         renderCarrito(modo);
@@ -79,6 +103,9 @@ function agregarAlCarrito(modo) {
         if (!precioCombo(prod.nombre)) return alert('Este café no tiene precio de combo configurado.');
     }
 
+    const selObs = document.getElementById('obs-producto' + suffix);
+    const esObsequio = !!selObs && selObs.value === '1';
+
     const prodIdFinal = prod.id || prod._id;
     const selectTipo = document.getElementById(esCot ? 'tipo-cot' : 'tipo-venta');
     const tipoVenta = selectTipo ? selectTipo.value : 'Normal';
@@ -92,15 +119,15 @@ function agregarAlCarrito(modo) {
     }
     const presFinal = esCombo ? 'Combo Navideño' : pres;
 
-    const subtotalCalculado = Math.max(0, (precioBase * cant) - (descuento * cant));
+    const subtotalCalculado = esObsequio ? 0 : Math.max(0, (precioBase * cant) - (descuento * cant));
     const targetCarrito = esCot ? carritoCotizacion : carrito;
 
-    const indexExistente = targetCarrito.findIndex(item => String(item.producto_id) === String(prodIdFinal) && item.descuento === descuento && item.presentacion === presFinal);
+    const indexExistente = targetCarrito.findIndex(item => String(item.producto_id) === String(prodIdFinal) && item.descuento === descuento && item.presentacion === presFinal && !!item.obsequio === esObsequio);
     
     if (indexExistente !== -1) {
         targetCarrito[indexExistente].cantidad += cant;
         targetCarrito[indexExistente].gramos_totales = targetCarrito[indexExistente].gramaje * targetCarrito[indexExistente].cantidad;
-        targetCarrito[indexExistente].subtotal = Math.max(0, (targetCarrito[indexExistente].precio_unitario * targetCarrito[indexExistente].cantidad) - (descuento * targetCarrito[indexExistente].cantidad));
+        targetCarrito[indexExistente].subtotal = calcSubtotal(targetCarrito[indexExistente]);
     } else {
         targetCarrito.push({
             producto_id: prodIdFinal,
@@ -111,6 +138,7 @@ function agregarAlCarrito(modo) {
             descuento: descuento,
             presentacion: presFinal,
             combo: esCombo,
+            obsequio: esObsequio,
             gramos_totales: (prod.gramaje || 0) * cant,
             precio_unitario: precioBase,
             subtotal: subtotalCalculado
@@ -119,6 +147,7 @@ function agregarAlCarrito(modo) {
 
     document.getElementById('cant-producto' + suffix).value = 1;
     document.getElementById('desc-producto' + suffix).value = 0;
+    if (selObs) selObs.value = '0';   // el siguiente producto vuelve a entrar como Normal
 
     if (tipoVenta === 'Venta al Costo') {
         aplicarPreciosAlCostoCarrito(modo);
@@ -137,7 +166,7 @@ function actualizarPrecioEnCarrito(index, modo, nuevoPrecioStr) {
     const item = targetCarrito[index];
     if (item) {
         item.precio_unitario = nuevoPrecio;
-        item.subtotal = Math.max(0, (nuevoPrecio * item.cantidad) - ((item.descuento || 0) * item.cantidad));
+        item.subtotal = calcSubtotal(item);
         renderCarrito(modo);
     }
 }
@@ -150,7 +179,7 @@ function actualizarCantidadEnCarrito(index, modo, valorStr) {
     if (isNaN(cant) || cant < 1) { renderCarrito(modo); return; }
     item.cantidad = cant;
     item.gramos_totales = (item.gramaje || 0) * cant;
-    item.subtotal = Math.max(0, ((item.precio_unitario || 0) - (item.descuento || 0)) * cant);
+    item.subtotal = calcSubtotal(item);
     renderCarrito(modo);
 }
 
@@ -161,7 +190,7 @@ function actualizarDescuentoEnCarrito(index, modo, valorStr) {
     if (!item) return;
     if (isNaN(desc) || desc < 0) { renderCarrito(modo); return; }
     item.descuento = desc;
-    item.subtotal = Math.max(0, ((item.precio_unitario || 0) - desc) * item.cantidad);
+    item.subtotal = calcSubtotal(item);
     renderCarrito(modo);
 }
 
@@ -188,26 +217,28 @@ function renderCarrito(modo) {
     const esCot = modo === 'cotizacion';
     const targetCarrito = esCot ? carritoCotizacion : carrito;
     const tbody = document.querySelector(esCot ? '#tabla-carrito-cot tbody' : '#tabla-carrito tbody');
-    const selectTipo = document.getElementById(esCot ? 'tipo-cot' : 'tipo-venta');
-    const esObsequio = selectTipo && selectTipo.value === 'Obsequio';
     let total = 0;
 
     if (tbody) {
         tbody.innerHTML = targetCarrito.map((i, index) => {
-            const sub = esObsequio ? 0 : i.subtotal;
+            const regalo = !!i.obsequio;
+            const sub = regalo ? 0 : (i.subtotal || 0);
             total += sub;
             return `
-                <tr>
-                    <td>${i.nombre}</td>
+                <tr${regalo ? ' style="background: rgba(245,167,11,.08);"' : ''}>
+                    <td>${regalo ? '🎁 ' : ''}${i.nombre}${regalo ? '<br><small style="color:#f5a70b;">Obsequio</small>' : ''}</td>
                     <td><strong>${i.presentacion}</strong></td>
                     <td>${i.gramaje}g</td>
                     <td>
-                        ${esObsequio ? '$0' : `<input type="number" class="input-cart-price" value="${i.precio_unitario}" min="0" step="100" onchange="actualizarPrecioEnCarrito(${index}, '${modo}', this.value)">`}
+                        ${regalo ? '$0' : `<input type="number" class="input-cart-price" value="${i.precio_unitario}" min="0" step="100" onchange="actualizarPrecioEnCarrito(${index}, '${modo}', this.value)">`}
                     </td>
                     <td><input type="number" class="input-cart-price" style="width:70px;" value="${i.cantidad}" min="1" step="1" onchange="actualizarCantidadEnCarrito(${index}, '${modo}', this.value)"></td>
-                    <td>${esObsequio ? '$0' : `<input type="number" class="input-cart-price" style="width:90px;" value="${i.descuento || 0}" min="0" step="100" onchange="actualizarDescuentoEnCarrito(${index}, '${modo}', this.value)">`}</td>
+                    <td>${regalo ? '—' : `<input type="number" class="input-cart-price" style="width:90px;" value="${i.descuento || 0}" min="0" step="100" onchange="actualizarDescuentoEnCarrito(${index}, '${modo}', this.value)">`}</td>
                     <td>${fmtCOP(sub)}</td>
-                    <td><button class="btn-danger" onclick="quitarDelCarrito(${index}, '${modo}')">❌ Quitar</button></td>
+                    <td style="white-space:nowrap;">
+                        <button class="btn-secondary" style="padding:4px 8px;" title="${regalo ? 'Volver a Normal (se cobra)' : 'Marcar este producto como obsequio'}" onclick="alternarObsequio(${index}, '${modo}')">${regalo ? '↩️ Normal' : '🎁 Regalar'}</button>
+                        <button class="btn-danger" onclick="quitarDelCarrito(${index}, '${modo}')">❌ Quitar</button>
+                    </td>
                 </tr>
             `;
         }).join('');
@@ -215,6 +246,25 @@ function renderCarrito(modo) {
 
     const txtTotal = document.getElementById(esCot ? 'total-carrito-txt-cot' : 'total-carrito-txt');
     if (txtTotal) txtTotal.innerText = fmtCOP(total);
+    actualizarVisibilidadPago(modo);
+}
+
+// Después de registrar una venta o pedido: el formulario queda limpio para el siguiente
+function limpiarFormularioVenta(modo) {
+    const esCot = modo === 'cotizacion';
+    const suffix = esCot ? '-cot' : '';
+    if (esCot) carritoCotizacion = []; else carrito = [];
+    const cliente = document.getElementById(esCot ? 'select-cliente-cot' : 'select-cliente-venta');
+    if (cliente) cliente.value = '';
+    const tipo = document.getElementById(esCot ? 'tipo-cot' : 'tipo-venta');
+    if (tipo) tipo.value = 'Normal';
+    const pago = document.getElementById(esCot ? 'pago-cot' : 'pago-venta');
+    if (pago) pago.value = 'Contado';
+    const cant = document.getElementById('cant-producto' + suffix); if (cant) cant.value = 1;
+    const desc = document.getElementById('desc-producto' + suffix); if (desc) desc.value = 0;
+    const obs = document.getElementById('obs-producto' + suffix); if (obs) obs.value = '0';
+    const pres = document.getElementById('pres-producto' + suffix); if (pres) pres.value = 'Grano';
+    renderCarrito(modo);
 }
 
 async function procesarVenta() {
@@ -224,11 +274,12 @@ async function procesarVenta() {
     const clienteFinal = clienteInput || 'Cliente General';
 
     const tipoVenta = document.getElementById('tipo-venta').value;
+    const todoObsequio = carrito.every(i => i.obsequio);
     const payload = {
         fecha: fechaHoy(),
         cliente: clienteFinal,
         vendedor: usuarioActual,
-        tipo_pago: tipoVenta === 'Obsequio' ? 'N/A' : document.getElementById('pago-venta').value,
+        tipo_pago: todoObsequio ? 'N/A' : document.getElementById('pago-venta').value,
         tipo_venta: tipoVenta,
         items: carrito
     };
@@ -244,10 +295,10 @@ async function procesarVenta() {
         if (data.estado_despacho === 'Pendiente') {
             alert('⚠️ Advertencia: No hay suficiente stock/empaques. La venta se registró con éxito como Venta Parcial (Pendiente).');
         } else {
-            alert(tipoVenta === 'Obsequio' ? 'Obsequio registrado' : (tipoVenta === 'Venta al Costo' ? 'Venta al costo procesada con éxito' : 'Venta procesada con éxito'));
+            const hayRegalo = carrito.some(i => i.obsequio);
+            alert(todoObsequio ? 'Obsequio registrado' : (tipoVenta === 'Venta al Costo' ? 'Venta al costo procesada con éxito' : 'Venta procesada con éxito') + (hayRegalo ? ' (incluye productos de obsequio)' : ''));
         }
-        carrito = [];
-        renderCarrito('venta');
+        limpiarFormularioVenta('venta');
         cargarVentasData();
     } else {
         const err = await res.json();
@@ -261,12 +312,13 @@ async function procesarCotizacion() {
     const clienteInput = document.getElementById('select-cliente-cot').value.trim();
     const clienteFinal = clienteInput || 'Cliente General';
     const tipoCot = document.getElementById('tipo-cot').value;
+    const todoObsequioCot = carritoCotizacion.every(i => i.obsequio);
 
     const payload = {
         fecha: fechaHoy(),
         cliente: clienteFinal,
         vendedor: usuarioActual,
-        tipo_pago: tipoCot === 'Obsequio' ? 'N/A' : document.getElementById('pago-cot').value,
+        tipo_pago: todoObsequioCot ? 'N/A' : document.getElementById('pago-cot').value,
         tipo_venta: tipoCot,
         items: carritoCotizacion
     };
@@ -303,10 +355,11 @@ async function procesarCotizacion() {
         const data = await res.json();
         alert(`Pedido N° ${data.consecutivo} registrado con éxito` +
             (data.sin_stock ? '\n\n⚠️ No hay café o empaques libres suficientes para este pedido (parte del inventario ya está comprometida en otros pedidos). El pedido queda registrado; reabastece antes de despacharlo.' : '\n\n🔒 Café, bolsas y etiquetas quedan comprometidos.'));
-        carritoCotizacion = [];
-        renderCarrito('cotizacion');
+        limpiarFormularioVenta('cotizacion');
         cargarCotizacionesData();
     } else {
-        alert('Error al registrar el pedido');
+        let msg = 'Error al registrar el pedido';
+        try { const err = await res.json(); msg = err.detail || msg; } catch (_) {}
+        alert(msg);
     }
 }

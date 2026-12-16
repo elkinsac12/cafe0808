@@ -269,8 +269,21 @@ def limpiar_items(items) -> list:
         d["descuento"] = desc
         d["gramos_totales"] = int(d["gramaje"]) * int(d["cantidad"])
         d["subtotal"] = max(0.0, (precio - desc) * d["cantidad"])
+        if d.get("obsequio"):
+            # Producto regalado: no se cobra, pero sale del inventario y su costo cuenta en la venta
+            d["descuento"], d["subtotal"] = 0.0, 0.0
+        else:
+            d["obsequio"] = False
         limpios.append(d)
     return limpios
+
+
+def tipo_venta_efectivo(tipo_venta, items) -> str:
+    """Si TODOS los productos son obsequio, la venta completa se registra como Obsequio (sin forma de pago)."""
+    tipo = tipo_venta or "Normal"
+    if tipo == "Normal" and items and all(i.get("obsequio") for i in items):
+        return "Obsequio"
+    return tipo
 
 
 def normalizar_pago(tipo_pago: str, es_obsequio: bool) -> str:
