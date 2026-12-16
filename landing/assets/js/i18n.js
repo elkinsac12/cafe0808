@@ -25,7 +25,7 @@ export const EN = {
   "Bolsas desde": "Bags from",
   "Ver cafés y precios": "See coffees & prices",
   "Encuentra el tuyo": "Find yours",
-  "Envíos gratis en compras superiores a $150 mil pesos": "Free shipping on purchases over COP $150,000",
+  "Envíos gratis en compras superiores a $300 mil pesos": "Free shipping on purchases over COP $300,000",
 
   /* ---- Cafés ---- */
   "Tres variedades.": "Three varieties.",

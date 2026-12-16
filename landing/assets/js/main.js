@@ -35,7 +35,7 @@ function pintarEspeciales() {
 }
 
 function pintarCinta() {
-  const textoCinta = t("Envíos gratis en compras superiores a $150 mil pesos");
+  const textoCinta = t("Envíos gratis en compras superiores a $300 mil pesos");
   // 8 repeticiones idénticas para cubrir la pantalla sin duplicaciones raras
   $("#cinta").innerHTML = Array(8).fill(`<span>${textoCinta}</span>`).join("");
 }
