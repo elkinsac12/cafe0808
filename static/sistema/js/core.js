@@ -119,8 +119,12 @@ function actualizarRenderTabla(tableId) {
     let filtered = Array.isArray(st.data) ? st.data : [];
     if (st.search) {
         filtered = filtered.filter(item => {
-            return Object.values(item || {}).some(val => 
-                val !== null && val !== undefined && String(val).toLowerCase().includes(st.search)
+            // No se busca en fechas internas (anulado_en, creado_en, editado_en...): al filtrar por "2026-12"
+            // aparecían ventas de otros meses solo porque fueron anuladas/editadas en diciembre.
+            return Object.entries(item || {}).some(([key, val]) =>
+                !/_en$/.test(key) && key !== 'historial_ediciones' &&
+                val !== null && val !== undefined && typeof val !== 'object' &&
+                String(val).toLowerCase().includes(st.search)
             );
         });
     }
