@@ -114,7 +114,7 @@ def generar_factura_pdf(documento, items, es_cotizacion=False):
 
         table_data.append([
             # Paragraph: el texto largo (combos) baja a una segunda línea en lugar de pisar la columna de cantidad
-            Paragraph((_xml(f"Combo Navideño {item['nombre']}") + f"<br/><font size=8>café {int(item['gramaje'])}g + prensa francesa</font>"
+            Paragraph((_xml(f"Combo Café {item['nombre']} ({int(item['gramaje'])}g)")
                        if item.get("combo") else _xml(f"{item['nombre']} ({int(item['gramaje'])}g - {pres})"))
                       + ("&nbsp;&nbsp;<font size=8><b>- Obsequio</b></font>" if (item.get("obsequio") and not es_obsequio) else ""), estilo_producto),
             str(cant),
