@@ -141,6 +141,8 @@ function editarPedido(pedidoId) {
         descuento: Number(i.descuento) || 0,
         presentacion: i.presentacion || 'Grano',
         combo: !!i.combo,
+        costo_real: !!i.costo_real,
+        cafe_valor: (i.cafe_valor === undefined ? null : i.cafe_valor),
         // Pedidos viejos registrados como Obsequio completo: ahora cada producto lleva su propia marca
         obsequio: !!i.obsequio || pedido.tipo_venta === 'Obsequio',
         gramos_totales: Number(i.gramos_totales) || 0,

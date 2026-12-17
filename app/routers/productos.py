@@ -114,10 +114,9 @@ def obtener_combos(user: dict = Depends(get_current_user)):
         for nombre, precio in cfg["precios"].items():
             prod = next((p for p in productos if " ".join(p["nombre"].upper().split()) == nombre), None)
             item = {"nombre": nombre, "gramaje": 250, "cantidad": 1, "gramos_totales": 250,
-                    "combo": True, "kit_costo": cfg["kit_costo"], "producto_id": str(prod["_id"]) if prod else None,
-                    "cafe_valor": float(prod.get("precio_venta") or 0.0) if prod else 0.0}
+                    "combo": True, "costo_real": True, "kit_costo": cfg["kit_costo"], "producto_id": str(prod["_id"]) if prod else None}
             costo = float(costo_estimado([item], resumen_cafe, resumen_emp, productos))
-            detalle.append({"nombre": nombre, "precio": precio, "costo": costo, "cafe_valor": item["cafe_valor"], "ganancia": precio - costo,
+            detalle.append({"nombre": nombre, "precio": precio, "costo": costo, "kit_costo": cfg["kit_costo"], "ganancia": precio - costo,
                             "margen": round(100 * (precio - costo) / precio, 1) if precio else 0.0,
                             "existe_cafe_250": prod is not None})
         salida.update({"kit_costo": cfg["kit_costo"], "detalle": detalle})

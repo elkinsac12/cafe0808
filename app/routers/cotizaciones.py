@@ -186,7 +186,7 @@ def despachar_pedido(cotizacion_id: str, user: dict = Depends(get_current_user))
     try:
         items = pedido.get("items", [])
         for it in items:  # combos creados antes de guardar el valor del café: se fija con el precio actual
-            if it.get("combo") and it.get("cafe_valor") is None:
+            if it.get("combo") and it.get("cafe_valor") is None and not it.get("costo_real"):
                 prod = db.productos.find_one({"nombre": it.get("nombre"), "gramaje": 250}) or {}
                 it["cafe_valor"] = float(prod.get("precio_venta") or 0.0)
         resumen_cafe = resumen_inventario()

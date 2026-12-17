@@ -138,6 +138,7 @@ class VentaItem(BaseModel):
     combo: bool = False          # Combo Navideño (café de 250 g + kit)
     obsequio: bool = False       # este producto se regala: subtotal $0, pero descuenta inventario y cuenta como costo
     kit_costo: Dinero = 0.0      # el servidor lo reemplaza con el costo configurado
+    costo_real: bool = False  # combos nuevos: el café se costea con su costo real (no con su precio de venta)
     cafe_valor: Optional[Dinero] = None  # precio de venta del café del combo; lo fija el servidor
 
 

@@ -214,9 +214,15 @@ def costo_estimado(items, resumen_cafe, resumen_emp, productos=None) -> int:
         prod = por_id.get(str(it.get("producto_id") or "")) or por_nombre.get(it.get("nombre")) or {}
         return float(prod.get("precio_venta") or 0.0)
 
-    combos = [it for it in items if it.get("combo")]
-    normales = [it for it in items if not it.get("combo")]
-    costo_combos = sum((_valor_cafe(it) + float(it.get("kit_costo") or 0.0)) * int(it.get("cantidad", 0)) for it in combos)
+    # Combos nuevos (costo_real): el café cuesta lo que realmente cuesta (café + bolsa + etiqueta, como cualquier
+    # bolsa de 250 g) y se suma el kit. Los combos viejos (con cafe_valor) conservan la regla anterior.
+    def _es_valor_venta(it):
+        return bool(it.get("combo")) and not it.get("costo_real")
+
+    combos = [it for it in items if _es_valor_venta(it)]
+    kit_real = sum(float(it.get("kit_costo") or 0.0) * int(it.get("cantidad", 0)) for it in items if it.get("combo") and it.get("costo_real"))
+    normales = [it for it in items if not _es_valor_venta(it)]
+    costo_combos = sum((_valor_cafe(it) + float(it.get("kit_costo") or 0.0)) * int(it.get("cantidad", 0)) for it in combos) + kit_real
 
     costo_cafe = 0.0
     for it in normales:
@@ -259,7 +265,9 @@ def limpiar_items(items) -> list:
                 raise HTTPException(status_code=400, detail="El Combo Navideño solo se arma con café de 250 g.")
             cfg = cfg or config_combos()
             d["kit_costo"] = cfg["kit_costo"]          # nunca se confía en el costo que manda el navegador
-            d["cafe_valor"] = _valor_venta_cafe(d)     # precio de venta del café de 250 g al momento de vender
+            if d.get("cafe_valor") is None and not d.get("costo_real"):
+                d["costo_real"] = True                  # combo nuevo: café a su costo real + kit
+            # si trae cafe_valor es un pedido anterior que se edita: conserva su regla y su valor originales
             d["presentacion"] = ETIQUETA_COMBO
         else:
             d["combo"], d["kit_costo"] = False, 0.0

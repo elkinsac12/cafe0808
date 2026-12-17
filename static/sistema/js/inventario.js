@@ -247,7 +247,7 @@ async function cargarPanelCombos() {
             <tr>
                 <td><strong>Combo ${c.nombre}</strong>${c.existe_cafe_250 ? '' : '<br><small style="color:#ff6b6b;">No hay café de 250 g con este nombre</small>'}</td>
                 <td><input type="number" class="combo-precio" data-nombre="${c.nombre}" value="${c.precio}" min="0" step="500" style="width:120px;"></td>
-                <td title="Café de 250 g a su precio de venta (${fmtCOP(c.cafe_valor)}) + kit">${fmtCOP(c.costo)}</td>
+                <td title="Costo real del café de 250 g (café + bolsa + etiqueta) + kit (${fmtCOP(c.kit_costo)})">${fmtCOP(c.costo)}</td>
                 <td style="color:${c.ganancia < 0 ? '#ff6b6b' : '#2ecc71'}; font-weight:bold;">${fmtCOP(c.ganancia)}</td>
                 <td>${c.margen}%</td>
             </tr>`).join('');
