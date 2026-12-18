@@ -14,8 +14,8 @@ _FILTRO_DESPACHADAS = {"estado_despacho": {"$nin": ["Pendiente", "Anulado"]}, "t
 _FILTRO_PEDIDOS_PENDIENTES = {"estado": {"$in": ["Pendiente", None]}}
 
 
-def empaques_por_item(gramaje: int, cantidad: int) -> dict:
-    """Bolsas y etiquetas que consume un ítem según su presentación."""
+def empaques_por_item(gramaje: int, cantidad: int, marca_blanca: bool = False) -> dict:
+    """Bolsas y etiquetas que consume un ítem según su presentación. En marca blanca no se usa nuestra etiqueta."""
     req = dict.fromkeys(TIPOS_EMPAQUE, 0)
     if gramaje == 250:
         req["bolsa_250g"] += cantidad
@@ -25,13 +25,15 @@ def empaques_por_item(gramaje: int, cantidad: int) -> dict:
         req["etiqueta_500g"] += cantidad
     elif gramaje == 2500:
         req["etiqueta_500g"] += cantidad
+    if marca_blanca:
+        req["etiqueta_250g"] = req["etiqueta_500g"] = 0
     return req
 
 
 def empaques_requeridos(items) -> dict:
     total = dict.fromkeys(TIPOS_EMPAQUE, 0)
     for it in items:
-        for k, v in empaques_por_item(int(it.get("gramaje", 0)), int(it.get("cantidad", 0))).items():
+        for k, v in empaques_por_item(int(it.get("gramaje", 0)), int(it.get("cantidad", 0)), bool(it.get("marca_blanca"))).items():
             total[k] += v
     return total
 
@@ -51,13 +53,13 @@ def compromisos(excluir_pedido=None) -> dict:
     for g in db.cotizaciones.aggregate([
         {"$match": filtro},
         {"$unwind": "$items"},
-        {"$group": {"_id": {"n": "$items.nombre", "g": "$items.gramaje"},
+        {"$group": {"_id": {"n": "$items.nombre", "g": "$items.gramaje", "mb": "$items.marca_blanca"},
                     "gramos": {"$sum": "$items.gramos_totales"}, "cant": {"$sum": "$items.cantidad"}}},
     ]):
         nombre = (g["_id"] or {}).get("n")
         if nombre:
             cafe[nombre] = cafe.get(nombre, 0.0) + float(g["gramos"] or 0)
-        for k, v in empaques_por_item(int((g["_id"] or {}).get("g") or 0), int(g["cant"] or 0)).items():
+        for k, v in empaques_por_item(int((g["_id"] or {}).get("g") or 0), int(g["cant"] or 0), bool((g["_id"] or {}).get("mb"))).items():
             empaques[k] += v
     return {"cafe": cafe, "empaques": empaques}
 
@@ -79,9 +81,9 @@ def resumen_empaques(excluir_pedido=None) -> dict:
     for g in db.ventas.aggregate([
         {"$match": _FILTRO_DESPACHADAS},
         {"$unwind": "$items"},
-        {"$group": {"_id": "$items.gramaje", "cant": {"$sum": "$items.cantidad"}}}
+        {"$group": {"_id": {"g": "$items.gramaje", "mb": "$items.marca_blanca"}, "cant": {"$sum": "$items.cantidad"}}}
     ]):
-        for k, v in empaques_por_item(int(g["_id"] or 0), int(g["cant"] or 0)).items():
+        for k, v in empaques_por_item(int((g["_id"] or {}).get("g") or 0), int(g["cant"] or 0), bool((g["_id"] or {}).get("mb"))).items():
             usados[k] += v
 
     ajustes = {a["tipo_empaque"]: a for a in db.ajustes_empaques.find({"tipo_empaque": {"$in": list(TIPOS_EMPAQUE)}})}
@@ -252,7 +254,7 @@ def _valor_venta_cafe(item: dict) -> float:
     return float((prod or {}).get("precio_venta") or 0.0)
 
 
-def limpiar_items(items) -> list:
+def limpiar_items(items, tipo_venta=None) -> list:
     """Recalcula gramos y subtotales en el servidor: no se confía en los del navegador."""
     from fastapi import HTTPException
     from app.services.combos import ETIQUETA_COMBO, config_combos
@@ -271,6 +273,8 @@ def limpiar_items(items) -> list:
             d["presentacion"] = ETIQUETA_COMBO
         else:
             d["combo"], d["kit_costo"] = False, 0.0
+        # Marca blanca: se vende sin nuestra etiqueta (descuenta café y bolsa, no etiqueta)
+        d["marca_blanca"] = (tipo_venta == "Marca Blanca") and not d.get("combo")
         precio = max(0.0, float(d.get("precio_unitario") or 0.0))
         desc = min(precio, max(0.0, float(d.get("descuento") or 0.0)))
         d["precio_unitario"] = precio

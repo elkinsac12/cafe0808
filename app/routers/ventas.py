@@ -41,7 +41,7 @@ def obtener_resumen_ventas():
 def registrar_venta(venta: VentaCreate, user: dict = Depends(get_current_user)):
     # El vendedor es quien tiene la sesión. Solo el admin puede registrar a nombre de otro.
     vendedor = (venta.vendedor or user["username"]) if es_admin(user) else user["username"]
-    items = limpiar_items(venta.items)
+    items = limpiar_items(venta.items, venta.tipo_venta)
 
     resumen_cafe = resumen_inventario()
     resumen_emp = resumen_empaques()

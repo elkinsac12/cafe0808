@@ -151,7 +151,7 @@ function editarPedido(pedidoId) {
     }));
 
     document.getElementById('select-cliente-cot').value = pedido.cliente || '';
-    document.getElementById('tipo-cot').value = (pedido.tipo_venta === 'Venta al Costo') ? 'Venta al Costo' : 'Normal';
+    document.getElementById('tipo-cot').value = (['Venta al Costo', 'Marca Blanca'].includes(pedido.tipo_venta) ? pedido.tipo_venta : 'Normal');
     if (pedido.tipo_pago && pedido.tipo_pago !== 'N/A') document.getElementById('pago-cot').value = pedido.tipo_pago;
 
     // OJO: no se llama toggleTipoVenta() aquí para no recalcular los precios que ya tenía el pedido

@@ -26,7 +26,7 @@ def registrar_cotizacion(cotizacion: VentaCreate, user: dict = Depends(get_curre
     if not cotizacion.items:
         raise HTTPException(status_code=400, detail="El pedido debe tener al menos un producto.")
     vendedor = (cotizacion.vendedor or user["username"]) if es_admin(user) else user["username"]
-    items = limpiar_items(cotizacion.items)
+    items = limpiar_items(cotizacion.items, cotizacion.tipo_venta)
     tipo_venta = tipo_venta_efectivo(cotizacion.tipo_venta, items)
     es_obsequio = tipo_venta == "Obsequio"
     # El pedido compromete café y empaques desde que queda pendiente. Si lo libre no alcanza, igual se registra
@@ -134,7 +134,7 @@ def editar_pedido(cotizacion_id: str, datos: VentaCreate, user: dict = Depends(g
     if not datos.items:
         raise HTTPException(status_code=400, detail="El pedido debe tener al menos un producto. Si ya no aplica, anúlalo.")
 
-    items = limpiar_items(datos.items)
+    items = limpiar_items(datos.items, datos.tipo_venta)
     tipo_venta = tipo_venta_efectivo(datos.tipo_venta, items)
     es_obsequio = tipo_venta == "Obsequio"
     total_nuevo = 0.0 if es_obsequio else sum(i["subtotal"] for i in items)
